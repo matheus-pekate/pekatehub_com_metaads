@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Cell, LabelList, ResponsiveContainer } from 'recharts'
 import { GeneralDocsGrid } from '../components/docs/GeneralDocsGrid'
@@ -606,8 +606,27 @@ function LauraPerformancePanel() {
 }
 
 /* ── Funil (SDR da Laura no Pipedrive) ── */
+function normalizeSearch(str) {
+  return (str || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim()
+}
+
 function LauraFunilPanel() {
   const { stages, loading, error } = useLauraFunil()
+  const [query, setQuery] = useState('')
+
+  // Busca por nome (sem acento/maiúscula): cada negócio que bater vira uma linha
+  // com a etapa em que está. Uma pessoa pode ter mais de um negócio.
+  const matches = useMemo(() => {
+    const q = normalizeSearch(query)
+    if (!q) return []
+    const found = []
+    for (const stage of stages) {
+      for (const p of stage.people) {
+        if (normalizeSearch(p.person_name || p.title).includes(q)) found.push({ stage, person: p })
+      }
+    }
+    return found
+  }, [stages, query])
 
   if (loading) {
     return (
@@ -632,6 +651,51 @@ function LauraFunilPanel() {
   return (
     <div className="laura-funil">
       <p className="laura-funil__total">{formatNumber(total)} {total === 1 ? 'pessoa' : 'pessoas'} no funil</p>
+
+      <div className="laura-funil__search">
+        <span className="laura-funil__search-icon">⌕</span>
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Buscar pessoa pelo nome…"
+          aria-label="Buscar pessoa no funil"
+        />
+      </div>
+
+      {query.trim() && (
+        <div className="laura-funil__results">
+          {matches.length === 0 ? (
+            <div className="laura-funil__empty">Nenhuma pessoa encontrada com "{query.trim()}".</div>
+          ) : (
+            matches.map(({ stage, person: p }) => (
+              <a
+                key={p.deal_id}
+                className="laura-funil__result"
+                href={buildPipedriveDealUrl(p.deal_id)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span className="laura-funil__result-name">{p.person_name || p.title}</span>
+                {p.programa && (
+                  <span
+                    className="laura-funil__card-program"
+                    style={{ '--prog-color': PROGRAMS.find((pg) => pg.name === p.programa)?.accentColor || '#64748B' }}
+                  >
+                    {p.programa}
+                  </span>
+                )}
+                <span className="laura-funil__result-stage">{stage.name}</span>
+                {p.status === 'lost' && stage.name !== 'Perdido' && (
+                  <span className="laura-funil__result-lost">negócio perdido</span>
+                )}
+                <span className="laura-funil__card-date">{formatLeadDate(p.stage_change_time || p.add_time)}</span>
+              </a>
+            ))
+          )}
+        </div>
+      )}
+
       <div className="laura-funil__board">
         {stages.map((stage) => (
           <div key={stage.stage_id} className="laura-funil__column">
