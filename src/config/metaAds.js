@@ -17,5 +17,7 @@ export const PROGRAMS = [
   { id: 'clevel', name: 'C-Level', accentColor: '#1E6CB6', duration: 20000, matchToken: 'CLEVEL' },
   { id: 'gef', name: 'GEF', accentColor: '#7B61FF', duration: 20000, matchToken: 'GEF' },
   { id: 'pdd', name: 'PDD', accentColor: '#E84393', duration: 20000 },
+  { id: 'pdc', name: 'PDC', accentColor: '#2D6A4F', duration: 20000 },
+  { id: 'ldi', name: 'LDI', accentColor: '#B7791F', duration: 20000 },
   { id: 'outros', name: 'Outros', accentColor: '#64748B', duration: 20000 },
 ]
