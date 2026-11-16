@@ -606,6 +606,15 @@ function LauraPerformancePanel() {
 }
 
 /* ── Funil (SDR da Laura no Pipedrive) ── */
+// Como a venda fechada foi ligada à Laura (só existe nos cards da etapa "Ganho").
+const VIA_LABEL = { 'negócio': 'mesmo negócio', pessoa: 'mesma pessoa', telefone: 'telefone', email: 'e-mail', nome: 'nome' }
+function formatGanhoVia(p) {
+  if (!Array.isArray(p.via) || p.via.length === 0) return null
+  const via = p.via.map((v) => VIA_LABEL[v] || v).join(' + ')
+  const valor = p.value ? ` · ${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(p.value)}` : ''
+  return `Vendido (${via})${valor}`
+}
+
 function normalizeSearch(str) {
   return (str || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim()
 }
@@ -727,6 +736,7 @@ function LauraFunilPanel() {
                       )}
                     </span>
                     <span className="laura-funil__card-date">{formatLeadDate(p.stage_change_time || p.add_time)}</span>
+                    {formatGanhoVia(p) && <span className="laura-funil__card-via">{formatGanhoVia(p)}</span>}
                   </a>
                 ))}
               </div>
@@ -736,6 +746,8 @@ function LauraFunilPanel() {
       </div>
       <p className="laura-perf__footnote">
         Pipeline de SDR da Laura no Pipedrive (migrado em 27/08) — clique num nome pra abrir o negócio.
+        "Ganho" = venda fechada em qualquer funil do Pipedrive, ligada à Laura pelo negócio, pessoa, telefone ou e-mail
+        (mesmo que o vendedor tenha movido ou renomeado o negócio).
       </p>
     </div>
   )

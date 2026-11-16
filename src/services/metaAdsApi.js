@@ -7,6 +7,10 @@ const LEADS_WEBHOOK_URL = import.meta.env.VITE_META_ADS_LEADS_WEBHOOK_URL
 const OPEN_DEALS_WEBHOOK_URL = import.meta.env.VITE_META_ADS_OPEN_DEALS_WEBHOOK_URL
 const LAURA_PERFORMANCE_WEBHOOK_URL = import.meta.env.VITE_META_ADS_LAURA_PERFORMANCE_WEBHOOK_URL
 const LAURA_FUNIL_WEBHOOK_URL = import.meta.env.VITE_META_ADS_LAURA_FUNIL_WEBHOOK_URL
+// Ganhos (vendas fechadas) de gente que passou pela Laura, em QUALQUER funil do
+// Pipedrive. Tem URL padrão pra funcionar sem cadastrar variável nova na Netlify.
+const LAURA_GANHOS_WEBHOOK_URL =
+  import.meta.env.VITE_META_ADS_LAURA_GANHOS_WEBHOOK_URL || 'https://n8n.pekatebrasil.online/webhook/laura-ganhos-pipedrive'
 
 export async function fetchMetaAdsSnapshot() {
   if (!WEBHOOK_URL) throw new Error('VITE_META_ADS_WEBHOOK_URL não configurado')
@@ -97,9 +101,41 @@ export async function fetchLauraPerformance() {
 // em cada etapa.
 export async function fetchLauraFunil() {
   if (!LAURA_FUNIL_WEBHOOK_URL) throw new Error('VITE_META_ADS_LAURA_FUNIL_WEBHOOK_URL não configurado')
-  const res = await fetch(LAURA_FUNIL_WEBHOOK_URL)
+  // O funil e os ganhos vêm de dois workflows do n8n; se o de ganhos falhar, o
+  // funil continua aparecendo normalmente (só a etapa "Ganho" fica sem o rastreio).
+  const [res, ganhos] = await Promise.all([fetch(LAURA_FUNIL_WEBHOOK_URL), fetchLauraGanhos().catch(() => [])])
   if (!res.ok) throw new Error(`Meta Ads Laura funil webhook falhou: ${res.status}`)
   const json = await res.json()
   if (!json || !Array.isArray(json.stages)) throw new Error('Meta Ads Laura funil webhook: formato inesperado')
-  return json.stages
+  return mergeGanhosNoFunil(json.stages, ganhos)
+}
+
+// Vendas fechadas ligadas a um lead da Laura (negócio, pessoa, telefone ou e-mail).
+// "provaveis" (só nome, e-mail de outra pessoa, negócio anterior ao lead) NÃO entram.
+async function fetchLauraGanhos() {
+  const res = await fetch(LAURA_GANHOS_WEBHOOK_URL)
+  if (!res.ok) throw new Error(`Meta Ads Laura ganhos webhook falhou: ${res.status}`)
+  const json = await res.json()
+  return json && Array.isArray(json.ganhos) ? json.ganhos : []
+}
+
+const GANHO_STAGE_ID = 450
+
+// Põe as vendas rastreadas na etapa "Ganho" do funil (que no pipeline 88 nunca é
+// usada: o vendedor move/fecha o negócio no funil do programa).
+function mergeGanhosNoFunil(stages, ganhos) {
+  if (!ganhos.length) return stages
+  return stages.map((stage) => {
+    if (stage.stage_id !== GANHO_STAGE_ID) return stage
+    const jaNaEtapa = new Set(stage.people.map((p) => p.deal_id))
+    const people = [...stage.people, ...ganhos.filter((g) => !jaNaEtapa.has(g.deal_id))].sort(
+      (a, b) => new Date(b.stage_change_time || b.add_time) - new Date(a.stage_change_time || a.add_time)
+    )
+    const by_program = {}
+    for (const p of people) {
+      const key = p.programa || 'Outro'
+      by_program[key] = (by_program[key] || 0) + 1
+    }
+    return { ...stage, count: people.length, by_program, people }
+  })
 }
