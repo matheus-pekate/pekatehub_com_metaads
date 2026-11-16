@@ -176,7 +176,10 @@
 /* ── Tira de programas (sempre visível) ── */
 .pkt-meta-strip {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  /* uma coluna por programa, sempre numa linha só (o nº de programas varia:
+     a TV mostra um subconjunto e novos programas entram na lista) */
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 12px;
 }
 
