@@ -245,7 +245,9 @@ export function processProgramDeals(program, deals, userMap, activitiesById = {}
   }
 }
 
-export function useDashboardData() {
+// `tv: true` aplica o override `program.tv` de cada programa (regras de contagem
+// próprias do Modo TV, ex.: PDD só com vendas de 2027).
+export function useDashboardData({ tv = false } = {}) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -286,7 +288,8 @@ export function useDashboardData() {
         ? await fetchActivitiesByIds([...allActivityIds]).catch(() => ({}))
         : {}
 
-      const programs = PROGRAMS.map((program, idx) => {
+      const programs = PROGRAMS.map((base, idx) => {
+        const program = tv && base.tv ? { ...base, ...base.tv } : base
         const deals = programDealsResults[idx]
         const metrics = processProgramDeals(program, deals, userMap, activitiesById)
         return {
@@ -328,7 +331,7 @@ export function useDashboardData() {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [tv])
 
   // Fetch inicial
   useEffect(() => {
