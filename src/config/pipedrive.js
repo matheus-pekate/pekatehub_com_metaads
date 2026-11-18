@@ -142,6 +142,9 @@ export const PROGRAMS = [
     winStageId: 221, // Efetivado
     qualifiedStageId: 218, // Qualificado
     wonThisYear: true,
+    // Na TV o PDD aparece junto com as turmas de 2027: só conta vendas a partir
+    // de 01/01/2027 (hoje 0). O painel B2C normal segue com wonThisYear.
+    tv: { wonThisYear: false, wonSince: '2027-01-01' },
     stages: [
       { id: 236, name: 'Cliente Potencial', sub: 'Entrada do funil' },
       { id: 218, name: 'Qualificado',       sub: 'SQL · briefing feito',            verb: 'qualificam' },
