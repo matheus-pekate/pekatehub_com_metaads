@@ -59,6 +59,32 @@ async function fetchDealInfo(dealIds) {
   return info
 }
 
+// photo_url vem como data URI ("data:image/jpeg;base64,...") ou, se algum dia for um
+// link comum, redireciona pra ele.
+async function servePhoto(client, phone) {
+  const { data, error } = await client
+    .from('chat_profile_photos')
+    .select('photo_url')
+    .eq('phone', phone)
+    .maybeSingle()
+  if (error) throw error
+  const url = data?.photo_url
+  if (!url) return { statusCode: 404, body: 'Sem foto' }
+
+  const match = /^data:([^;,]+);base64,(.+)$/s.exec(url)
+  if (!match) {
+    return /^https?:\/\//.test(url)
+      ? { statusCode: 302, headers: { Location: url }, body: '' }
+      : { statusCode: 404, body: 'Foto inválida' }
+  }
+  return {
+    statusCode: 200,
+    headers: { 'Content-Type': match[1], 'Cache-Control': 'public, max-age=600' },
+    body: match[2],
+    isBase64Encoded: true,
+  }
+}
+
 export const handler = async (event) => {
   if (event.httpMethod !== 'GET') {
     return { statusCode: 405, body: JSON.stringify({ error: 'Method not allowed' }) }
@@ -66,6 +92,12 @@ export const handler = async (event) => {
 
   try {
     const client = getSupabase()
+
+    // Foto de perfil sob demanda: GET /api/chats?photo=<telefone> devolve a imagem em si.
+    // As fotos ficam no banco em base64 (~60 KB cada, 8 MB no total) e incluí-las todas
+    // no JSON da lista estourava o limite de 6 MB de resposta da Netlify (502).
+    const photoPhone = event.queryStringParameters?.photo
+    if (photoPhone) return await servePhoto(client, photoPhone)
 
     // O Supabase devolve no máximo 1000 linhas por consulta e a tabela já passou
     // disso, então a aba mostra só as conversas mais recentes (o histórico
@@ -94,7 +126,8 @@ export const handler = async (event) => {
     }
 
     const [{ data: photoRows, error: photoError }, { data: syncRows, error: syncError }] = await Promise.all([
-      client.from('chat_profile_photos').select('phone, photo_url'),
+      // só quais telefones têm foto (o conteúdo é servido por ?photo=, ver servePhoto)
+      client.from('chat_profile_photos').select('phone').not('photo_url', 'is', null).neq('photo_url', ''),
       // telefone -> negócio do Pipedrive (o front cruza com o funil da Laura pra achar o programa)
       client.from('pipedrive_conversa_sync').select('phone, deal_id'),
     ])
@@ -110,7 +143,7 @@ export const handler = async (event) => {
 
     const photos = {}
     for (const row of photoRows || []) {
-      if (row.photo_url) photos[row.phone] = row.photo_url
+      photos[row.phone] = `/api/chats?photo=${encodeURIComponent(row.phone)}`
     }
 
     const deals = {}
