@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Cell, LabelList, ResponsiveContainer } from 'recharts'
 import { GeneralDocsGrid } from '../components/docs/GeneralDocsGrid'
+import { LinhasPanel } from '../components/linhas/LinhasPanel'
 import { ThemeToggle } from '../components/layout/ThemeToggle'
 import { useDashboardData } from '../hooks/useDashboardData'
 import { useB2BDashboardData } from '../hooks/useB2BDashboardData'
@@ -20,6 +21,7 @@ const SIDEBAR_ITEMS = [
   { id: 'marketing', label: 'Marketing', icon: 'megaphone' },
   { id: 'operacao', label: 'Operação', icon: 'gear' },
   { id: 'agentes', label: 'Agentes', icon: 'bot' },
+  { id: 'linhas', label: 'Linhas', icon: 'phone' },
   { id: 'documentacao', label: 'Documentação', icon: 'doc' },
   { id: 'tv', label: 'TV', icon: 'tv', href: '/tv' }, // abre a tela de TV (B2C → B2B → Marketing em loop)
 ]
@@ -79,6 +81,7 @@ function NavIcon({ type }) {
     bot: <><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M12 2v3M8 11V9a4 4 0 018 0v2"/><circle cx="9" cy="16" r="1" fill="currentColor"/><circle cx="15" cy="16" r="1" fill="currentColor"/></>,
     doc: <><path d="M14 2H7a2 2 0 00-2 2v16a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h6"/></>,
     tv: <><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></>,
+    phone: <path d="M22 16.92v3a2 2 0 01-2.18 2 19.8 19.8 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.8 19.8 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72c.13.96.36 1.9.7 2.81a2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0122 16.92z"/>,
     target: <><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></>,
   }
   return (
@@ -1299,6 +1302,8 @@ export function PktHub() {
               </div>
             </section>
           )}
+
+          {!activeAgent && activeTab === 'Linhas' && <LinhasPanel />}
 
           {!activeAgent && activeTab === 'Documentação' && (
             <section className="hub-main__section">
