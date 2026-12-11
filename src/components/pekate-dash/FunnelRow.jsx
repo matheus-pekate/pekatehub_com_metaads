@@ -154,10 +154,16 @@ export function FunnelRow({ program }) {
                       </span>
                     )}
                   </div>
-                  <span className="pkt-funcard__value">
-                    <span className="pkt-funcard__value-label">Forecast</span>
-                    {formatCompactBRL(stage.count * price)}
-                  </span>
+                  {stage.wonCount > 0 ? (
+                    <span className="pkt-funcard__value">
+                      <span className="pkt-funcard__value-label">{stage.wonCount} {stage.wonCount === 1 ? 'ganho' : 'ganhos'} · {stage.openCount} {stage.openCount === 1 ? 'aberto' : 'abertos'}</span>
+                    </span>
+                  ) : (
+                    <span className="pkt-funcard__value">
+                      <span className="pkt-funcard__value-label">Forecast</span>
+                      {formatCompactBRL(stage.count * price)}
+                    </span>
+                  )}
                 </div>
               </article>
             </Fragment>

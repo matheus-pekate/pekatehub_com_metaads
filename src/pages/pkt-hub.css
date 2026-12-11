@@ -1544,6 +1544,94 @@
   color: var(--t-accent);
 }
 
+/* ── Conversas da Laura (bloco dentro do detalhe do programa) ── */
+.laura-conv {
+  margin: 4px 0 20px;
+  padding: 16px 0 4px;
+  border-top: 1px solid rgba(var(--t-ink2), .10);
+}
+.laura-conv__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+  margin-bottom: 14px;
+}
+.laura-conv__title {
+  margin: 0;
+  font-family: "Barlow Condensed", sans-serif;
+  font-style: italic;
+  font-weight: 900;
+  font-size: 22px;
+  color: var(--pgm-accent, var(--t-text));
+}
+.laura-conv__rates {
+  font-size: 12.5px;
+  color: var(--t-text-2);
+}
+.laura-conv__rates strong {
+  color: var(--t-text);
+}
+.laura-conv__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 18px 28px;
+}
+.laura-conv__col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.laura-conv__col-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: var(--t-text-teal);
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(var(--t-ink2), .10);
+}
+.laura-conv__item {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+  transition: opacity .15s ease;
+}
+.laura-conv__item:hover {
+  opacity: .72;
+}
+.laura-conv__item-value {
+  min-width: 34px;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--t-text);
+  font-variant-numeric: tabular-nums;
+}
+.laura-conv__item-label {
+  font-size: 12.5px;
+  color: var(--t-text-2);
+}
+.laura-conv__item--strong .laura-conv__item-value {
+  font-size: 26px;
+  color: var(--pgm-accent, var(--t-text));
+}
+.laura-conv__item--strong .laura-conv__item-label {
+  color: var(--t-text);
+  font-weight: 700;
+}
+.laura-conv__toques {
+  font-size: 11.5px;
+  color: var(--t-text-3);
+  padding-left: 44px;
+}
+
 .laura-perf-leads-overlay {
   position: fixed;
   inset: 0;

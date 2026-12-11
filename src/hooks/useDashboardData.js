@@ -34,8 +34,6 @@ export function processProgramDeals(program, deals, userMap, activitiesById = {}
     }
   })
 
-  const stagesData = program.stages.map((s) => stageMap[s.id])
-
   const currentYear = new Date().getFullYear()
   const wonDeals = filtered.filter((d) => {
     if (d.status !== 'won') return false
@@ -48,6 +46,19 @@ export function processProgramDeals(program, deals, userMap, activitiesById = {}
   })
   const converted = wonDeals.length
   const convertedValue = wonDeals.reduce((acc, d) => acc + (d.value || 0), 0)
+
+  // Distribuição do funil: cada etapa mostra os negócios abertos nela, mas a
+  // etapa de ganho (winStageId: Inscrito no C-Level/LDI, Efetivado no PDC)
+  // soma também os ganhos — no Pipedrive o negócio ganho continua nessa etapa,
+  // e sem isso o card mostrava só quem ainda não foi marcado como ganho
+  // (ex.: C-Level com 5 em vez de 14). Os ganhos seguem o mesmo recorte do
+  // "convertidos" (turma, wonSince/wonThisYear). O stageMap continua só com
+  // abertos, porque é ele que alimenta forecast e alertas.
+  const stagesData = program.stages.map((s) => {
+    const stage = stageMap[s.id]
+    if (s.id !== program.winStageId) return { ...stage, openCount: stage.count, wonCount: 0 }
+    return { ...stage, openCount: stage.count, wonCount: converted, count: stage.count + converted }
+  })
 
   // Total de deals ativos no funil (apenas status open)
   const totalActive = filtered.filter((d) => d.status === 'open').length

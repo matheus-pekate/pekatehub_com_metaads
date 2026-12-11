@@ -251,20 +251,145 @@ function formatLeadDate(iso) {
   return `${dateLabel} · ${timeLabel}`
 }
 
-function LeadsListModal({ programName, accentColor, leads, onClose }) {
+// Métricas de conversa da Laura a partir do resumo que o n8n anexa a cada lead
+// (lead.conversa, montado do chat_messages: AI_ = Laura, AI_FUP_ = follow-up
+// automático, USER_ = lead). Cada lead abordado cai em exatamente um grupo:
+//   respondeu  → agendou | parou de responder (FUP depois da última resposta,
+//                sem retorno) | perdido depois de responder (recusou, sem perfil…)
+//                | em conversa
+//   não respondeu → ainda na régua de FUP | régua encerrada (perdido/handover)
+// "Resgatado pelo FUP" = a 1ª resposta veio só depois de pelo menos um FUP.
+// Retorna null quando o n8n não mandou o resumo (aí o bloco não aparece).
+function computeConversas(leads) {
+  const withConv = leads.filter((l) => l.conversa)
+  if (withConv.length === 0) return null
+
+  const abordados = withConv.filter((l) => l.conversa.abordado)
+  const naoAbordados = withConv.filter((l) => !l.conversa.abordado)
+  const responderam = abordados.filter((l) => l.conversa.respostas > 0)
+  const naoResponderam = abordados.filter((l) => l.conversa.respostas === 0)
+
+  const deCara = responderam.filter((l) => l.conversa.fups_antes_resposta === 0)
+  const resgatados = responderam.filter((l) => l.conversa.fups_antes_resposta > 0)
+  const porToque = {}
+  resgatados.forEach((l) => {
+    const n = Math.min(l.conversa.fups_antes_resposta, 6)
+    porToque[n] = (porToque[n] || 0) + 1
+  })
+
+  const agendaram = responderam.filter((l) => l.agendou === 'sim')
+  const restoResp = responderam.filter((l) => l.agendou !== 'sim')
+  const pararam = restoResp.filter((l) => l.conversa.fups_depois_resposta > 0)
+  const perdidosDepois = restoResp.filter((l) => l.conversa.fups_depois_resposta === 0 && l.perdido === 'sim')
+  const emConversa = restoResp.filter((l) => l.conversa.fups_depois_resposta === 0 && l.perdido !== 'sim')
+
+  const encerrada = naoResponderam.filter((l) => l.perdido === 'sim' || l.handover === 'sim')
+  const naRegua = naoResponderam.filter((l) => l.perdido !== 'sim' && l.handover !== 'sim')
+
+  // Mediana do tempo entre a 1ª mensagem da Laura e a 1ª resposta do lead.
+  const tempos = responderam
+    .map((l) => (new Date(l.conversa.primeira_resposta) - new Date(l.conversa.primeira_mensagem)) / 3600000)
+    .filter((h) => Number.isFinite(h) && h >= 0)
+    .sort((a, b) => a - b)
+  const medianaHoras = tempos.length ? tempos[Math.floor(tempos.length / 2)] : null
+
+  const pct = (n, base) => (base > 0 ? Math.round((n / base) * 100) : 0)
+  return {
+    abordados, naoAbordados, responderam, naoResponderam, deCara, resgatados, porToque,
+    agendaram, pararam, perdidosDepois, emConversa, encerrada, naRegua, medianaHoras,
+    taxaResposta: pct(responderam.length, abordados.length),
+    taxaResgate: pct(resgatados.length, responderam.length),
+    taxaAgendamento: pct(agendaram.length, abordados.length),
+    taxaAgendResp: pct(agendaram.length, responderam.length),
+  }
+}
+
+function formatHoras(h) {
+  if (h == null) return '—'
+  if (h < 1) return `${Math.max(1, Math.round(h * 60))} min`
+  if (h < 48) return `${Math.round(h)} h`
+  return `${Math.round(h / 24)} dias`
+}
+
+// Bloco "Conversas da Laura": cada número abre a lista de quem está nele.
+function LauraConversas({ conv, onOpen }) {
+  const Item = ({ label, list, hint, strong }) => (
+    <button
+      type="button"
+      className={`laura-conv__item${strong ? ' laura-conv__item--strong' : ''}`}
+      onClick={() => onOpen(label, list)}
+      title={hint}
+    >
+      <span className="laura-conv__item-value">{formatNumber(list.length)}</span>
+      <span className="laura-conv__item-label">{label}</span>
+    </button>
+  )
+  const toques = Object.entries(conv.porToque).sort((a, b) => Number(a[0]) - Number(b[0]))
+
+  return (
+    <section className="laura-conv">
+      <header className="laura-conv__head">
+        <h4 className="laura-conv__title">Conversas da Laura</h4>
+        <span className="laura-conv__rates">
+          <strong>{conv.taxaResposta}%</strong> responderam · <strong>{conv.taxaAgendamento}%</strong> agendaram ·
+          1ª resposta em <strong>{formatHoras(conv.medianaHoras)}</strong> (mediana)
+        </span>
+      </header>
+
+      <div className="laura-conv__grid">
+        <div className="laura-conv__col">
+          <span className="laura-conv__col-title">Contato</span>
+          <Item strong label="Abordados" list={conv.abordados} hint="Receberam pelo menos uma mensagem da Laura" />
+          <Item label="Sem mensagem enviada" list={conv.naoAbordados} hint="Preencheram o formulário mas não há conversa (ex.: número sem WhatsApp)" />
+        </div>
+
+        <div className="laura-conv__col">
+          <span className="laura-conv__col-title">Responderam · {conv.taxaResposta}%</span>
+          <Item strong label="Responderam" list={conv.responderam} hint="Mandaram pelo menos uma mensagem" />
+          <Item label="Na 1ª abordagem" list={conv.deCara} hint="Responderam antes de qualquer follow-up" />
+          <Item label={`Resgatados pelo FUP · ${conv.taxaResgate}%`} list={conv.resgatados} hint="Só responderam depois de pelo menos um follow-up" />
+          {toques.length > 0 && (
+            <span className="laura-conv__toques">
+              {toques.map(([n, c]) => `${n === '6' ? '6º+' : `${n}º`} FUP: ${c}`).join(' · ')}
+            </span>
+          )}
+        </div>
+
+        <div className="laura-conv__col">
+          <span className="laura-conv__col-title">Depois de responder</span>
+          <Item strong label={`Agendaram · ${conv.taxaAgendResp}% de quem respondeu`} list={conv.agendaram} hint="Marcaram reunião com o consultor" />
+          <Item label="Responderam e pararam" list={conv.pararam} hint="Responderam, mas não voltaram depois do follow-up seguinte" />
+          <Item label="Perdidos após conversar" list={conv.perdidosDepois} hint="Responderam e a conversa terminou em perda (recusa, sem perfil, etc.)" />
+          <Item label="Em conversa" list={conv.emConversa} hint="Responderam e a conversa segue sem desfecho" />
+        </div>
+
+        <div className="laura-conv__col">
+          <span className="laura-conv__col-title">Não responderam</span>
+          <Item strong label="Não responderam" list={conv.naoResponderam} hint="Abordados que nunca responderam" />
+          <Item label="Ainda na régua de FUP" list={conv.naRegua} hint="A Laura ainda vai tentar de novo" />
+          <Item label="Régua encerrada" list={conv.encerrada} hint="Follow-ups esgotados: marcado como perdido ou passado para humano" />
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function LeadsListModal({ programName, accentColor, leads, onClose, label }) {
   return (
     <div className="laura-perf-leads-overlay" onClick={onClose}>
       <div className="laura-perf-leads" onClick={(e) => e.stopPropagation()}>
         <button className="laura-perf-leads__close" onClick={onClose}>✕</button>
         <header className="laura-perf-leads__header">
-          <span className="laura-perf-leads__eyebrow">{leads.length} {leads.length === 1 ? 'formulário' : 'formulários'}</span>
+          <span className="laura-perf-leads__eyebrow">
+            {label ? `${label} · ${leads.length}` : `${leads.length} ${leads.length === 1 ? 'formulário' : 'formulários'}`}
+          </span>
           <h2 className="laura-perf-leads__title" style={{ color: accentColor }}>{programName}</h2>
         </header>
 
         {leads.length === 0 ? (
           <div className="laura-perf-leads__empty">
             <span>📋</span>
-            <p>Nenhum formulário preenchido ainda para este programa.</p>
+            <p>{label ? 'Ninguém nesse grupo por enquanto.' : 'Nenhum formulário preenchido ainda para este programa.'}</p>
           </div>
         ) : (
           <div className="laura-perf-leads__list">
@@ -279,6 +404,11 @@ function LeadsListModal({ programName, accentColor, leads, onClose }) {
                 </div>
                 <div className="laura-perf-leads__row-meta">
                   {lead.agendou === 'sim' && <span className="laura-perf-leads__badge">Reunião agendada</span>}
+                  {lead.conversa && (
+                    <span className="laura-perf-leads__row-date" title="Mensagens do lead · follow-ups enviados">
+                      {lead.conversa.respostas} {lead.conversa.respostas === 1 ? 'resposta' : 'respostas'} · {lead.conversa.fups} FUP
+                    </span>
+                  )}
                   <span className="laura-perf-leads__row-date">{formatLeadDate(lead.created_at)}</span>
                 </div>
               </div>
@@ -343,6 +473,7 @@ function LauraPerformancePanel() {
   const [selectedId, setSelectedId] = useState(null)
   const [showLeadsModal, setShowLeadsModal] = useState(false)
   const [showWonModal, setShowWonModal] = useState(false)
+  const [convList, setConvList] = useState(null) // { label, leads } do bloco Conversas da Laura
 
   const ordered = PROGRAMS
     .map((p) => {
@@ -448,6 +579,7 @@ function LauraPerformancePanel() {
         totalWonValue,
       }
       data.conversionRate = computeConversionRate(data)
+      data.conversas = computeConversas(formsSubmittedList)
       return { ...p, data }
     })
     .filter((p) => p.data)
@@ -549,6 +681,13 @@ function LauraPerformancePanel() {
             </button>
           </div>
 
+          {active.data.conversas && (
+            <LauraConversas
+              conv={active.data.conversas}
+              onOpen={(label, leads) => setConvList({ label, leads })}
+            />
+          )}
+
           <ul className="laura-perf__campaigns">
             {active.data.rows.length === 0 && active.data.unattributedForms === 0 && (
               <li className="laura-perf__campaign-row">
@@ -595,6 +734,16 @@ function LauraPerformancePanel() {
           accentColor={active.accentColor}
           leads={active.data.formsSubmittedList || []}
           onClose={() => setShowLeadsModal(false)}
+        />
+      )}
+
+      {convList && active && (
+        <LeadsListModal
+          programName={active.name}
+          accentColor={active.accentColor}
+          label={convList.label}
+          leads={convList.leads}
+          onClose={() => setConvList(null)}
         />
       )}
 
