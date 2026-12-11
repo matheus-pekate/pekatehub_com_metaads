@@ -170,11 +170,11 @@ export const PROGRAMS = [
     convertedFilter: {
       customField: 'ceb81f259b83cf46c12f4acc7dfdc8ac97d057a8', // Turma
       value: 517, // CPS-01
-      // Boa parte dos negócios da turma ainda está com o campo Turma vazio:
-      // esses também contam, e os ganhos são recortados pela data (vendas
-      // começaram em out/2026) pra não puxar turmas antigas sem Turma.
-      includeUnset: true,
+      // Só conta quem está marcado como CPS-01. Negócios com Turma vazia
+      // não entram (antes entravam e inflavam o funil com leads que não são
+      // da turma, ex.: 39 em Cliente Potencial quando eram 6).
     },
+    // Ganhos recortados pela data (vendas da CPS-01 começaram em out/2026).
     wonSince: '2026-10-01',
     stages: [
       { id: 230, name: 'Cliente Potencial', sub: 'Entrada do funil' },
