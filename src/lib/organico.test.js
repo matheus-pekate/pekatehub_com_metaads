@@ -9,6 +9,7 @@ import {
   filterOrganico,
   countOrganico,
   buildOrganicoEntries,
+  seriePorPeriodo,
 } from './organico.js'
 
 const F = ORIGEM_FIELD
@@ -113,4 +114,30 @@ test('buildOrganicoEntries descarta negócio não orgânico mesmo que o filtro d
     pipelines: {}, users: {}, leadLabels: {},
   }
   assert.deepEqual(buildOrganicoEntries(raw).map((e) => e.key), ['lead-x', 'negocio-1'])
+})
+
+test('seriePorPeriodo com ano: 12 meses, cada um com as situações e o total', () => {
+  const es = [
+    { ano: 2026, entrada: '2026-01-10T12:00:00Z', situacao: 'perdido' },
+    { ano: 2026, entrada: '2026-01-20T12:00:00Z', situacao: 'ganho' },
+    { ano: 2026, entrada: '2026-12-06T12:00:00Z', situacao: 'caixa' },
+    { ano: 2025, entrada: '2025-03-01T12:00:00Z', situacao: 'aberto' },
+  ]
+  const s = seriePorPeriodo(es, 2026)
+  assert.equal(s.length, 12)
+  assert.deepEqual(s[0], { periodo: 'jan', caixa: 0, aberto: 0, ganho: 1, perdido: 1, total: 2 })
+  assert.deepEqual(s[11], { periodo: 'dez', caixa: 1, aberto: 0, ganho: 0, perdido: 0, total: 1 })
+  assert.equal(s[5].total, 0)
+})
+
+test('seriePorPeriodo com "todos": uma barra por ano, do primeiro ao último, sem pular ano vazio', () => {
+  const es = [
+    { ano: 2020, entrada: '2020-05-01T12:00:00Z', situacao: 'perdido' },
+    { ano: 2023, entrada: '2023-05-01T12:00:00Z', situacao: 'ganho' },
+  ]
+  const s = seriePorPeriodo(es, 'todos')
+  assert.deepEqual(s.map((p) => p.periodo), ['2020', '2021', '2022', '2023'])
+  assert.equal(s[1].total, 0)
+  assert.equal(s[3].ganho, 1)
+  assert.deepEqual(seriePorPeriodo([], 'todos'), [])
 })

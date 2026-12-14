@@ -17,8 +17,10 @@ export function isOrganico(item) {
   return Number(valor) === ORIGEM_ORGANICO
 }
 
+// Ano e mês no fuso de quem olha (o mesmo da data exibida na tabela).
 function anoDe(iso) {
-  return Number(String(iso || '').slice(0, 4)) || null
+  const d = new Date(iso)
+  return isNaN(d.getTime()) ? null : d.getFullYear()
 }
 
 export function normalizeDeal(deal, { pipelines = {}, users = {} } = {}) {
@@ -87,4 +89,31 @@ export function buildOrganicoEntries({ deals = [], leads = [], pipelines = {}, u
     deals.filter(isOrganico).map((d) => normalizeDeal(d, { pipelines, users })),
     leads.filter(isOrganico).map((l) => normalizeLead(l, { users, leadLabels })),
   )
+}
+
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+const vazio = (periodo) => ({ periodo, caixa: 0, aberto: 0, ganho: 0, perdido: 0, total: 0 })
+
+// Série do gráfico de entradas: com um ano escolhido, uma barra por mês (jan–dez);
+// com 'todos', uma barra por ano, do primeiro ao último (anos vazios aparecem com 0).
+export function seriePorPeriodo(entries, ano) {
+  let serie
+  let indice
+  if (ano === 'todos') {
+    const anos = entries.map((e) => e.ano).filter(Boolean)
+    if (anos.length === 0) return []
+    const min = Math.min(...anos)
+    serie = Array.from({ length: Math.max(...anos) - min + 1 }, (_, i) => vazio(String(min + i)))
+    indice = (e) => (e.ano ? e.ano - min : -1)
+  } else {
+    serie = MESES.map(vazio)
+    indice = (e) => (e.ano === Number(ano) ? new Date(e.entrada).getMonth() : -1)
+  }
+  for (const e of entries) {
+    const p = serie[indice(e)]
+    if (!p || !(e.situacao in p)) continue
+    p[e.situacao] += 1
+    p.total += 1
+  }
+  return serie
 }
