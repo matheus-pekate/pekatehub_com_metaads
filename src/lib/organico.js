@@ -3,10 +3,35 @@
 // Orgânico = campo Origem = "Google Orgânico" (299). É o valor que os
 // formulários do site gravam; quem veio por formulário mas marcou origem paga
 // (Instagram ADS, Google ADS...) ou deixou vazio NÃO entra.
-import { buildPipedriveDealUrl, PIPEDRIVE_COMPANY_DOMAIN } from '../config/pipedrive.js'
+import { buildPipedriveDealUrl, PIPEDRIVE_COMPANY_DOMAIN, PROGRAMS, PROGRAMS_B2B } from '../config/pipedrive.js'
 
 export const ORIGEM_FIELD = 'c97837bdad4790ce74faec90894706ee98f4ad93'
 export const ORIGEM_ORGANICO = 299
+
+// Nome curto do programa, igual ao resto do hub. Funil conhecido → shortName do
+// config (74 é a Pós antiga, PGN). Lead → etiqueta ou nome do formulário
+// ("LP - C-LEVEL", "PÓS GRADUAÇÃO"...) reconhecidos pelas regras abaixo.
+const PROGRAMA_POR_FUNIL = {
+  ...Object.fromEntries([...PROGRAMS, ...PROGRAMS_B2B].map((p) => [p.pipelineId, p.shortName])),
+  74: 'Pós-Gestão',
+}
+const REGRAS_PROGRAMA = [
+  [/C-?LEVEL/, 'C-Level'],
+  [/PDD/, 'PDD'],
+  [/PDC/, 'PDC'],
+  [/GECOM/, 'GECOM'],
+  [/\bGEF\b/, 'GEF'],
+  [/\bLDI\b/, 'LDI'],
+  [/PGN|POS[ -]?GRAD|POS-GESTAO/, 'Pós-Gestão'],
+  [/PAEX/, 'PAEX'],
+]
+
+export function programaCurto(nome) {
+  if (!nome) return null
+  const texto = String(nome).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
+  const regra = REGRAS_PROGRAMA.find(([re]) => re.test(texto))
+  return regra ? regra[1] : nome
+}
 
 const SEM_VALOR = '—'
 const SITUACAO_POR_STATUS = { open: 'aberto', won: 'ganho', lost: 'perdido' }
@@ -30,7 +55,7 @@ export function normalizeDeal(deal, { pipelines = {}, users = {} } = {}) {
     tipo: 'negocio',
     id: deal.id,
     nome: deal.title || SEM_VALOR,
-    programa: pipelines[deal.pipeline_id] || SEM_VALOR,
+    programa: PROGRAMA_POR_FUNIL[deal.pipeline_id] || pipelines[deal.pipeline_id] || SEM_VALOR,
     entrada: deal.add_time,
     ano: anoDe(deal.add_time),
     vendedor: users[deal.owner_id] || SEM_VALOR,
@@ -48,7 +73,7 @@ export function normalizeLead(lead, { users = {}, leadLabels = {} } = {}) {
     tipo: 'lead',
     id: lead.id,
     nome: lead.title || SEM_VALOR,
-    programa: etiqueta || lead.channel_id || SEM_VALOR,
+    programa: programaCurto(etiqueta || lead.channel_id) || SEM_VALOR,
     entrada: lead.add_time,
     ano: anoDe(lead.add_time),
     vendedor: users[lead.owner_id] || SEM_VALOR,
@@ -116,4 +141,17 @@ export function seriePorPeriodo(entries, ano) {
     p.total += 1
   }
   return serie
+}
+
+// Barras horizontais: uma por programa, com as situações empilhadas; maior total primeiro.
+export function seriePorPrograma(entries) {
+  const porPrograma = new Map()
+  for (const e of entries) {
+    if (!porPrograma.has(e.programa)) porPrograma.set(e.programa, { programa: e.programa, caixa: 0, aberto: 0, ganho: 0, perdido: 0, total: 0 })
+    const p = porPrograma.get(e.programa)
+    if (!(e.situacao in p)) continue
+    p[e.situacao] += 1
+    p.total += 1
+  }
+  return [...porPrograma.values()].sort((a, b) => b.total - a.total || a.programa.localeCompare(b.programa, 'pt-BR'))
 }

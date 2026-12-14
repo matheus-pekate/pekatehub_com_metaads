@@ -10,6 +10,8 @@ import {
   countOrganico,
   buildOrganicoEntries,
   seriePorPeriodo,
+  programaCurto,
+  seriePorPrograma,
 } from './organico.js'
 
 const F = ORIGEM_FIELD
@@ -35,7 +37,7 @@ test('normalizeDeal monta a linha de um negócio perdido', () => {
   assert.equal(e.nome, 'PGN - Maria')
   assert.equal(e.situacao, 'perdido')
   assert.equal(e.motivoPerda, 'Sem retorno')
-  assert.equal(e.programa, '2026 - FDC - Pós-Negócios (T12)')
+  assert.equal(e.programa, 'Pós-Gestão')
   assert.equal(e.vendedor, 'Fernando')
   assert.equal(e.ano, 2026)
   assert.equal(e.entrada, '2026-04-02T10:00:00Z')
@@ -65,7 +67,7 @@ test('normalizeLead: caixa de entrada, programa pela etiqueta, senão pelo formu
   assert.equal(e.url, 'https://pekate.pipedrive.com/leads/inbox/abc')
   assert.equal(e.ano, 2026)
   assert.equal(e.dealId, null)
-  assert.equal(normalizeLead({ ...lead, label_ids: [] }, lctx).programa, 'C-LEVEL')
+  assert.equal(normalizeLead({ ...lead, label_ids: [] }, lctx).programa, 'C-Level')
   assert.equal(normalizeLead({ ...lead, label_ids: [], channel_id: null }, lctx).programa, '—')
 })
 
@@ -140,4 +142,41 @@ test('seriePorPeriodo com "todos": uma barra por ano, do primeiro ao último, se
   assert.equal(s[1].total, 0)
   assert.equal(s[3].ganho, 1)
   assert.deepEqual(seriePorPeriodo([], 'todos'), [])
+})
+
+test('programaCurto junta os nomes de lead e de funil no nome curto do hub', () => {
+  assert.equal(programaCurto('C-LEVEL'), 'C-Level')
+  assert.equal(programaCurto('LP - C-LEVEL'), 'C-Level')
+  assert.equal(programaCurto('C-Level'), 'C-Level')
+  assert.equal(programaCurto('PDD Avulso'), 'PDD')
+  assert.equal(programaCurto('PÓS GRADUAÇÃO'), 'Pós-Gestão')
+  assert.equal(programaCurto('PGN'), 'Pós-Gestão')
+  assert.equal(programaCurto('GECOM'), 'GECOM')
+  assert.equal(programaCurto('Soluções FDC'), 'Soluções FDC')
+  assert.equal(programaCurto(null), null)
+})
+
+test('normalizeDeal e normalizeLead usam o nome curto do programa', () => {
+  const d = normalizeDeal({ id: 1, title: 'X', status: 'lost', pipeline_id: 43, owner_id: null, add_time: '2026-05-01T12:00:00Z' }, { pipelines: { 43: 'FDC - PDD Avulso (médias empresas)' } })
+  assert.equal(d.programa, 'PDD')
+  const pgn = normalizeDeal({ id: 2, title: 'Y', status: 'lost', pipeline_id: 74, owner_id: null, add_time: '2025-05-01T12:00:00Z' }, { pipelines: { 74: 'FDC Pós Graduação - Gestão de Negócios (PGN)' } })
+  assert.equal(pgn.programa, 'Pós-Gestão')
+  const outro = normalizeDeal({ id: 3, title: 'Z', status: 'open', pipeline_id: 4, owner_id: null, add_time: '2025-05-01T12:00:00Z' }, { pipelines: { 4: 'FDC - Abertos Nacionais' } })
+  assert.equal(outro.programa, 'FDC - Abertos Nacionais')
+  const l = normalizeLead({ id: 'a', title: 'L', label_ids: [], channel_id: 'PDD', add_time: '2026-12-06T12:00:00Z' }, {})
+  assert.equal(l.programa, 'PDD')
+})
+
+test('seriePorPrograma conta por programa e situação, maior total primeiro', () => {
+  const es = [
+    { programa: 'PDD', situacao: 'caixa' },
+    { programa: 'Pós-Gestão', situacao: 'perdido' },
+    { programa: 'Pós-Gestão', situacao: 'perdido' },
+    { programa: 'Pós-Gestão', situacao: 'ganho' },
+  ]
+  assert.deepEqual(seriePorPrograma(es), [
+    { programa: 'Pós-Gestão', caixa: 0, aberto: 0, ganho: 1, perdido: 2, total: 3 },
+    { programa: 'PDD', caixa: 1, aberto: 0, ganho: 0, perdido: 0, total: 1 },
+  ])
+  assert.deepEqual(seriePorPrograma([]), [])
 })
