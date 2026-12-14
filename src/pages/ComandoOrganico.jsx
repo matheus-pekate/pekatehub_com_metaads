@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useOrganicoData } from '../hooks/useOrganicoData'
-import { filterOrganico, countOrganico } from '../lib/organico'
+import { filterOrganico, countOrganico, seriePorPeriodo } from '../lib/organico'
+import { OrganicoChart } from '../components/organico/OrganicoChart'
 import './comando-organico.css'
 
 const SITUACOES = [
@@ -36,6 +37,8 @@ export function ComandoOrganico() {
   const doAno = useMemo(() => filterOrganico(data, { ano }), [data, ano])
   const programas = useMemo(() => [...new Set(doAno.map((e) => e.programa))].sort((a, b) => a.localeCompare(b, 'pt-BR')), [doAno])
   const totais = useMemo(() => countOrganico(filterOrganico(doAno, { programa })), [doAno, programa])
+  // O gráfico respeita ano e programa; a situação ele mostra empilhada.
+  const serie = useMemo(() => seriePorPeriodo(filterOrganico(data, { programa }), ano), [data, programa, ano])
   const lista = useMemo(() => filterOrganico(doAno, { programa, situacao }), [doAno, programa, situacao])
 
   const stats = [
@@ -93,6 +96,10 @@ export function ComandoOrganico() {
         </label>
         <span className="pkt-organico-filters__hint">Origem = Google Orgânico (formulários do site)</span>
       </div>
+
+      {data.length > 0 && (
+        <OrganicoChart serie={serie} titulo={ano === 'todos' ? 'Entradas por ano' : `Entradas por mês · ${ano}`} />
+      )}
 
       <main className="pkt-organico-table-wrap">
         {loading && data.length === 0 ? (

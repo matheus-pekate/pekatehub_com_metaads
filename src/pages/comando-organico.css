@@ -196,6 +196,77 @@
 }
 
 .pkt-organico-badge--caixa { background: rgba(254, 143, 32, .16); color: #b85f00; }
-.pkt-organico-badge--aberto { background: rgba(8, 55, 63, .10); color: var(--t-text); }
+.pkt-organico-badge--aberto { background: rgba(30, 108, 182, .12); color: #1E6CB6; }
 .pkt-organico-badge--ganho { background: rgba(45, 168, 104, .16); color: #1d7a4a; }
 .pkt-organico-badge--perdido { background: rgba(203, 91, 54, .12); color: var(--laranja); }
+
+/* ── Gráfico de entradas por mês ── */
+.pkt-organico-chart {
+  background: var(--t-surface);
+  border: 1px solid var(--linha);
+  border-radius: 14px;
+  padding: 18px 20px 10px;
+  margin-bottom: 18px;
+}
+
+.pkt-organico-chart__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.pkt-organico-chart__title {
+  font-family: "Barlow Condensed", "Lato", sans-serif;
+  font-style: italic;
+  font-weight: 900;
+  font-size: 22px;
+  margin: 0;
+  color: var(--t-text);
+}
+
+.pkt-organico-chart__legend {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+  color: var(--t-text-teal-2);
+}
+
+.pkt-organico-chart__legend li { display: flex; align-items: center; gap: 6px; }
+
+.pkt-organico-chart__dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.pkt-organico-chart__legend .pkt-organico-chart__dot { margin-right: 0; }
+
+.pkt-organico-chart__total {
+  font-family: "Barlow Condensed", sans-serif;
+  font-weight: 800;
+  font-size: 15px;
+  fill: var(--t-text);
+}
+
+.pkt-organico-chart__tooltip {
+  background: var(--t-surface);
+  border: 1px solid var(--linha-strong);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  color: var(--t-text);
+  box-shadow: 0 8px 24px rgba(8, 55, 63, .12);
+}
+
+.pkt-organico-chart__tooltip p { margin: 3px 0; }
+.pkt-organico-chart__tooltip-title { font-weight: 700; margin-bottom: 6px !important; }
