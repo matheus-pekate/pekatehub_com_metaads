@@ -1478,18 +1478,12 @@ export function PktHub() {
             <section className="hub-main__section">
               <h2 className="hub-main__section-title">Operacional</h2>
               <div className="hub-main__grid">
-                <div className="hub-card hub-card--disabled">
-                  <div className="hub-card__icon">⚙️</div>
-                  <h3 className="hub-card__title">Performance Operacional</h3>
-                  <p className="hub-card__desc">Indicadores operacionais, entregas e performance das equipes.</p>
-                  <span className="hub-card__status">Em breve</span>
-                </div>
-                <div className="hub-card hub-card--disabled">
-                  <div className="hub-card__icon">📑</div>
-                  <h3 className="hub-card__title">Relatórios</h3>
-                  <p className="hub-card__desc">Relatórios consolidados e históricos de toda a operação.</p>
-                  <span className="hub-card__status">Em breve</span>
-                </div>
+                <button className="hub-card" onClick={() => navigate('/cronograma')}>
+                  <div className="hub-card__icon">📅</div>
+                  <h3 className="hub-card__title">Cronograma 2027</h3>
+                  <p className="hub-card__desc">Encontros confirmados de todos os programas e os conflitos de agenda, direto do Monday.</p>
+                  <span className="hub-card__status hub-card__status--live">Ao vivo</span>
+                </button>
               </div>
             </section>
           )}
