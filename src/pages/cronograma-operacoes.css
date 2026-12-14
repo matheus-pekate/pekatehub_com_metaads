@@ -1,0 +1,159 @@
+/* =================================================================
+   Cronograma Unificado 2027 — aba Operação
+   Mesma linguagem visual do hub (teal #08373F, laranja #CB5B36/#FE8F20)
+   ================================================================= */
+
+.pkt-crono-page {
+  --laranja: #cb5b36;
+  --laranja-vivo: #fe8f20;
+  --petroleo: #08373f;
+  --linha: rgba(var(--t-ink2), .10);
+  --linha-strong: rgba(var(--t-ink2), .18);
+  min-height: 100vh;
+  background: var(--t-cream-off);
+  color: var(--t-text);
+  font-family: "Lato", "Helvetica Neue", Arial, sans-serif;
+  padding: 28px 40px 60px;
+}
+
+/* ── Topbar ── */
+.pkt-crono-topbar { display: flex; align-items: center; gap: 18px; margin-bottom: 20px; flex-wrap: wrap; }
+.pkt-crono-topbar__btn {
+  width: 40px; height: 40px; border-radius: 10px;
+  border: 1px solid var(--linha-strong); background: var(--t-surface); color: var(--t-text);
+  font-size: 18px; display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.pkt-crono-topbar__title { display: flex; flex-direction: column; }
+.pkt-crono-topbar__eyebrow { font-size: 13px; letter-spacing: .04em; text-transform: uppercase; color: var(--t-text-teal); }
+.pkt-crono-topbar__name {
+  font-family: "Barlow Condensed", "Lato", sans-serif; font-style: italic; font-weight: 900; font-size: 30px; margin: 0;
+}
+.pkt-crono-topbar__name em { font-style: italic; color: var(--laranja-vivo); }
+.pkt-crono-topbar__spacer { flex: 1; }
+.pkt-crono-topbar__hora { font-size: 13px; color: var(--t-text-teal); }
+.pkt-crono-topbar__erro { font-size: 13px; color: var(--t-accent); font-weight: 700; }
+
+/* ── Faixa de abertura ── */
+.pkt-crono-hero { background: var(--petroleo); color: #fff; border-radius: 14px; padding: 22px 26px; }
+.pkt-crono-hero__sub { margin: 0; font-weight: 300; font-style: italic; opacity: .85; font-size: 14px; }
+.pkt-crono-hero__frase { margin: 12px 0 0; font-size: 19px; line-height: 1.4; max-width: 820px; }
+.pkt-crono-hero__frase b { color: var(--laranja-vivo); font-weight: 900; }
+
+/* ── Indicadores ── */
+.pkt-crono-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-top: 16px; }
+.pkt-crono-kpi {
+  background: var(--t-surface); border: 1px solid var(--linha); border-radius: 14px; padding: 16px 18px;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.pkt-crono-kpi span { font-style: italic; font-size: 13px; color: var(--t-text-teal); }
+.pkt-crono-kpi strong {
+  font-family: "Barlow Condensed", sans-serif; font-style: italic; font-weight: 900; font-size: 38px; line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.pkt-crono-kpi small { font-size: 12px; color: var(--t-text-teal); }
+.pkt-crono-kpi--alerta strong { color: var(--laranja); }
+
+/* ── Filtros ── */
+.pkt-crono-filtros { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 18px; }
+.pkt-crono-chip {
+  display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--linha-strong); background: var(--t-surface);
+  color: var(--t-text); border-radius: 999px; padding: 6px 12px; font: 700 13px "Lato", sans-serif; cursor: pointer;
+}
+.pkt-crono-chip i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.pkt-crono-chip[aria-pressed="false"] { opacity: .4; text-decoration: line-through; }
+.pkt-crono-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; margin-left: auto; cursor: pointer; }
+
+/* ── Abas ── */
+.pkt-crono-abas { display: flex; gap: 4px; border-bottom: 2px solid var(--linha-strong); margin-top: 18px; }
+.pkt-crono-aba {
+  background: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -2px; padding: 10px 14px;
+  font: italic 700 15px "Lato", sans-serif; color: var(--t-text-teal); cursor: pointer;
+}
+.pkt-crono-aba[aria-selected="true"] { color: var(--t-text); border-bottom-color: var(--laranja); }
+
+.pkt-crono-secao { margin-top: 18px; }
+.pkt-crono-aviso { margin: 14px 0 0; color: var(--t-accent); font-size: 13px; font-weight: 700; }
+.pkt-crono-vazio { color: var(--t-text-teal); font-style: italic; padding: 30px 0; margin: 0; text-align: center; }
+
+.pkt-crono-card { background: var(--t-surface); border: 1px solid var(--linha); border-radius: 14px; padding: 18px 20px; }
+.pkt-crono-card h2 { margin: 0 0 4px; font-weight: 700; font-style: italic; font-size: 18px; }
+.pkt-crono-cap { margin: 0 0 12px; color: var(--t-text-teal); font-size: 13px; font-style: italic; }
+
+/* ── Calendário ── */
+.pkt-crono-cal { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+@media (min-width: 1000px) { .pkt-crono-cal { grid-template-columns: minmax(0, 1fr) 340px; } }
+.pkt-crono-meses { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; align-content: start; }
+.pkt-crono-mes { background: var(--t-surface); border: 1px solid var(--linha); border-radius: 14px; padding: 12px; }
+.pkt-crono-mes h3 {
+  margin: 0 0 8px; font-weight: 900; font-style: italic; font-size: 15px; display: flex; justify-content: space-between; align-items: baseline;
+}
+.pkt-crono-mes h3 small { font-weight: 400; font-style: italic; color: var(--t-text-teal); font-size: 11px; }
+.pkt-crono-grade { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.pkt-crono-wd { font-size: 10px; text-align: center; color: var(--t-text-teal); font-weight: 700; }
+.pkt-crono-dia {
+  position: relative; aspect-ratio: 1 / 1; border-radius: 6px; font-size: 11px; display: flex; flex-direction: column;
+  align-items: center; padding-top: 3px; background: transparent; border: 1px solid transparent; color: var(--t-text-3);
+  font-family: inherit; font-variant-numeric: tabular-nums;
+}
+.pkt-crono-dia--tem { background: var(--t-cream-off); border-color: var(--linha-strong); color: var(--t-text); font-weight: 700; cursor: pointer; }
+.pkt-crono-dia--conf { border: 2px solid var(--laranja); }
+.pkt-crono-dia--sel { outline: 2px solid var(--laranja-vivo); outline-offset: 1px; }
+.pkt-crono-dia__barras { position: absolute; left: 3px; right: 3px; bottom: 3px; display: flex; gap: 1px; height: 6px; }
+.pkt-crono-dia__barras i { flex: 1; border-radius: 2px; }
+.pkt-crono-dia__alerta {
+  position: absolute; top: -5px; right: -5px; width: 14px; height: 14px; border-radius: 50%; background: var(--laranja);
+  color: #fff; font-size: 9px; line-height: 14px; text-align: center; font-weight: 900;
+}
+
+/* ── Detalhe do dia ── */
+.pkt-crono-detalhe { position: sticky; top: 12px; align-self: start; }
+.pkt-crono-detalhe__data { font-weight: 900; font-style: italic; font-size: 18px; margin-bottom: 6px; }
+.pkt-crono-ev {
+  border-left: 4px solid; padding: 8px 10px; margin: 8px 0; background: var(--t-cream-off); border-radius: 0 8px 8px 0; font-size: 13px;
+}
+.pkt-crono-ev__topo { display: flex; justify-content: space-between; gap: 8px; font-weight: 700; }
+.pkt-crono-ev__meta { color: var(--t-text-teal); font-size: 12px; margin-top: 2px; }
+.pkt-crono-ev a { color: var(--laranja); font-size: 12px; font-weight: 700; text-decoration: none; }
+.pkt-crono-ev a:hover { text-decoration: underline; }
+
+.pkt-crono-badge {
+  display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; color: #fff;
+  white-space: nowrap; margin-right: 4px;
+}
+.pkt-crono-flag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.pkt-crono-flag--alto { background: var(--laranja); color: #fff; }
+.pkt-crono-flag--baixo { border: 1px solid var(--laranja-vivo); color: var(--t-text); }
+
+/* ── Linha do tempo ── */
+.pkt-crono-faixa { position: relative; }
+.pkt-crono-faixa svg { display: block; }
+.pkt-crono-faixa__grade { stroke: var(--linha-strong); }
+.pkt-crono-faixa__mes { font-size: 11px; fill: var(--t-text-teal); }
+.pkt-crono-faixa__rotulo { font-size: 12px; font-weight: 700; fill: var(--t-text); }
+.pkt-crono-faixa__trilho { fill: var(--t-cream-off); }
+.pkt-crono-faixa__conf { stroke: var(--laranja); stroke-width: 1.5; stroke-dasharray: 3 2; }
+.pkt-crono-dica {
+  position: absolute; z-index: 5; pointer-events: none; background: var(--t-surface); border: 1px solid var(--linha-strong);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .12); border-radius: 8px; padding: 8px 10px; font-size: 12px; max-width: 280px; line-height: 1.35;
+}
+.pkt-crono-dica b { display: block; margin-bottom: 2px; }
+.pkt-crono-legenda { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--t-text-teal); margin-top: 8px; }
+.pkt-crono-legenda span { display: inline-flex; align-items: center; gap: 5px; }
+.pkt-crono-legenda i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.pkt-crono-legenda__conf { background: transparent !important; border-left: 2px dashed var(--laranja); border-radius: 0 !important; }
+
+/* ── Tabelas ── */
+.pkt-crono-tabela-wrap { overflow-x: auto; }
+.pkt-crono-tabela { width: 100%; border-collapse: collapse; font-size: 13px; }
+.pkt-crono-tabela th {
+  text-align: left; background: var(--petroleo); color: #fff; font-weight: 700; font-style: italic; padding: 8px 10px; white-space: nowrap;
+}
+.pkt-crono-tabela td { padding: 7px 10px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+.pkt-crono-tabela__mes td { background: var(--t-cream-off); font-weight: 900; font-style: italic; padding-top: 14px; }
+.pkt-crono-tabela__conf td:first-child { box-shadow: inset 4px 0 0 var(--laranja); }
+.pkt-crono-tabela__clicavel { cursor: pointer; }
+.pkt-crono-tabela__clicavel:hover td { background: var(--t-cream-off); }
+.pkt-crono-nw { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.pkt-crono-notas { margin-top: 22px; font-size: 13px; color: var(--t-text-teal); }
+.pkt-crono-notas summary { cursor: pointer; font-weight: 700; }
