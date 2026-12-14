@@ -73,7 +73,7 @@ export function ComandoOrganico() {
       <div className="pkt-organico-filters">
         <label>
           Ano de entrada
-          <select value={ano} onChange={(e) => setAno(e.target.value === 'todos' ? 'todos' : Number(e.target.value))}>
+          <select value={ano} onChange={(e) => { setAno(e.target.value === 'todos' ? 'todos' : Number(e.target.value)); setPrograma('todos') }}>
             {anos.map((a) => <option key={a} value={a}>{a}</option>)}
             <option value="todos">Todos</option>
           </select>
@@ -97,6 +97,8 @@ export function ComandoOrganico() {
       <main className="pkt-organico-table-wrap">
         {loading && data.length === 0 ? (
           <p className="pkt-organico-empty">Carregando...</p>
+        ) : error && data.length === 0 ? (
+          <p className="pkt-organico-empty">Não foi possível carregar os dados do Pipedrive. Tente atualizar (⟳).</p>
         ) : lista.length === 0 ? (
           <p className="pkt-organico-empty">Nenhum lead orgânico nesse filtro.</p>
         ) : (

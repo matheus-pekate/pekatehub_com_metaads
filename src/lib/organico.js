@@ -78,3 +78,13 @@ export function countOrganico(entries) {
   for (const e of entries) if (e.situacao in counts) counts[e.situacao] += 1
   return counts
 }
+
+// Monta a lista final a partir das respostas cruas do Pipedrive. Confere a
+// Origem de novo nos negócios: o filtro salvo no Pipedrive pode ser editado
+// por qualquer pessoa, e aqui a regra "só Google Orgânico" não pode depender dele.
+export function buildOrganicoEntries({ deals = [], leads = [], pipelines = {}, users = {}, leadLabels = {} }) {
+  return mergeOrganico(
+    deals.filter(isOrganico).map((d) => normalizeDeal(d, { pipelines, users })),
+    leads.filter(isOrganico).map((l) => normalizeLead(l, { users, leadLabels })),
+  )
+}

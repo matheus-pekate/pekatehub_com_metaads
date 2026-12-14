@@ -8,6 +8,7 @@ import {
   mergeOrganico,
   filterOrganico,
   countOrganico,
+  buildOrganicoEntries,
 } from './organico.js'
 
 const F = ORIGEM_FIELD
@@ -97,4 +98,19 @@ test('filterOrganico filtra por ano, programa e situação; "todos" não filtra'
 test('countOrganico conta cada situação e o total é a soma', () => {
   assert.deepEqual(countOrganico(amostra), { total: 4, caixa: 1, aberto: 1, ganho: 1, perdido: 1 })
   assert.deepEqual(countOrganico([]), { total: 0, caixa: 0, aberto: 0, ganho: 0, perdido: 0 })
+})
+
+test('buildOrganicoEntries descarta negócio não orgânico mesmo que o filtro do Pipedrive traga', () => {
+  const raw = {
+    deals: [
+      { id: 1, title: 'A', status: 'open', pipeline_id: 84, owner_id: 1, add_time: '2026-01-01T00:00:00Z', custom_fields: { [F]: 299 } },
+      { id: 2, title: 'B', status: 'open', pipeline_id: 84, owner_id: 1, add_time: '2026-01-02T00:00:00Z', custom_fields: { [F]: 370 } },
+    ],
+    leads: [
+      { id: 'x', title: 'L', owner_id: 1, add_time: '2026-12-01T00:00:00Z', [F]: 299 },
+      { id: 'y', title: 'M', owner_id: 1, add_time: '2026-12-02T00:00:00Z', [F]: 274 },
+    ],
+    pipelines: {}, users: {}, leadLabels: {},
+  }
+  assert.deepEqual(buildOrganicoEntries(raw).map((e) => e.key), ['lead-x', 'negocio-1'])
 })

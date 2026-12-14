@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { fetchOrganicoRaw } from '../services/organicoApi'
 import { REFRESH_INTERVAL_MINUTES } from '../config/pipedrive'
-import { normalizeDeal, normalizeLead, mergeOrganico } from '../lib/organico'
+import { buildOrganicoEntries } from '../lib/organico'
 
 export function useOrganicoData() {
   const [data, setData] = useState([])
@@ -12,11 +12,7 @@ export function useOrganicoData() {
 
   const load = useCallback(async () => {
     try {
-      const { deals, leads, pipelines, users, leadLabels } = await fetchOrganicoRaw()
-      const entries = mergeOrganico(
-        deals.map((d) => normalizeDeal(d, { pipelines, users })),
-        leads.map((l) => normalizeLead(l, { users, leadLabels })),
-      )
+      const entries = buildOrganicoEntries(await fetchOrganicoRaw())
       dataRef.current = entries
       setData(entries)
       setLastUpdated(new Date())
