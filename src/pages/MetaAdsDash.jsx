@@ -11,17 +11,25 @@ import { LostDealsModal } from '../components/meta-ads/LostDealsModal'
 import { OpenDealsModal } from '../components/meta-ads/OpenDealsModal'
 import { InvestidoRetornoModal } from '../components/meta-ads/InvestidoRetornoModal'
 import { LeadsListModal } from '../components/meta-ads/LeadsListModal'
+import { useOrganicoData } from '../hooks/useOrganicoData'
+import { OrganicoPainel } from '../components/organico/OrganicoPainel'
+import { filterOrganico, countOrganico } from '../lib/organico'
 import './meta-ads-dash.css'
+
+// Item extra da faixa: a tela do orgânico (Pipedrive, Origem = Google Orgânico).
+// Só na página /meta-ads — o Modo TV não passa `organico` e segue igual.
+const ORGANICO_ID = 'organico'
 
 export function MetaAdsDash() {
   const meta = useMetaAdsData()
-  return <ComandoMarketing meta={meta} />
+  const organico = useOrganicoData()
+  return <ComandoMarketing meta={meta} organico={organico} />
 }
 
 // `meta` = retorno de useMetaAdsData. `tv` (opcional) = { programIds, onCycleEnd }:
 // no Modo TV só passam os programas de programIds e, ao completar a volta,
 // avisa a TV em vez de recomeçar.
-export function ComandoMarketing({ meta, tv }) {
+export function ComandoMarketing({ meta, tv, organico }) {
   const { data, error, lastUpdated, refresh } = meta
   const stage = useStageScale()
   const [activeId, setActiveId] = useState(null)
@@ -44,8 +52,12 @@ export function ComandoMarketing({ meta, tv }) {
       const list = tv.programIds.map((id) => byId.get(id)).filter(Boolean)
       return { ordered: list, rotationIds: list.map((p) => p.id) }
     }
-    return splitByActiveCampaign(data)
-  }, [data, tv])
+    const split = splitByActiveCampaign(data)
+    if (!organico) return split
+    const doAno = countOrganico(filterOrganico(organico.data, { ano: new Date().getFullYear() }))
+    const item = { id: ORGANICO_ID, isOrganico: true, name: 'Orgânico', accentColor: '#2E9E6A', duration: 30000, totalLeads: doAno.total, caixa: doAno.caixa }
+    return { ordered: [...split.ordered, item], rotationIds: [...split.rotationIds, ORGANICO_ID] }
+  }, [data, tv, organico])
   // Mesma referência enquanto o conteúdo não muda: o refresh dos dados (a cada
   // 15 min) não pode reiniciar o timer da rotação.
   const rotationKey = rotationIdsRaw.join(',')
@@ -135,7 +147,14 @@ export function ComandoMarketing({ meta, tv }) {
           />
         </div>
         <ProgramStrip programs={ordered} activeId={activeProgram?.id} onSelect={handleManualSelect} />
+        {activeProgram?.isOrganico ? (
+          // Mexeu no painel (rolar, filtrar) → pausa a rotação pra não trocar de tela no meio.
+          <div className="pkt-meta-detail pkt-meta-detail--organico" onWheel={() => setPaused(true)} onPointerDown={() => setPaused(true)}>
+            <OrganicoPainel {...organico} titulo="Orgânico" />
+          </div>
+        ) : (
         <ProgramDetail program={activeProgram} onSelectAd={handleSelectAd} onOpenWonDeals={handleOpenWonDeals} onOpenLostDeals={handleOpenLostDeals} onOpenOpenDeals={handleOpenOpenDeals} onOpenInvestidoRetorno={handleOpenInvestidoRetorno} onOpenLeadsList={handleOpenLeadsList} />
+        )}
         {selectedAd && (
           <AdDetailModal
             ad={selectedAd}

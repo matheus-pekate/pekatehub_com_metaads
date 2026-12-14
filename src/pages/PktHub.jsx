@@ -1430,7 +1430,7 @@ export function PktHub() {
                 <button className="hub-card" onClick={() => navigate('/meta-ads')}>
                   <div className="hub-card__icon">📣</div>
                   <h3 className="hub-card__title">Comando Marketing</h3>
-                  <p className="hub-card__desc">Análise META ADS.</p>
+                  <p className="hub-card__desc">Análise META ADS + leads orgânicos.</p>
                   <span className="hub-card__status hub-card__status--live">Ao vivo</span>
                 </button>
                 <button className="hub-card" onClick={() => navigate('/eventos')}>
@@ -1438,14 +1438,7 @@ export function PktHub() {
                   <h3 className="hub-card__title">Comando Eventos</h3>
                   <p className="hub-card__desc">Trajetória dos participantes dos eventos: quem virou lead e quem fechou negócio.</p>
                   <span className="hub-card__status hub-card__status--live">Ao vivo</span>
-                </button>
-                <button className="hub-card" onClick={() => navigate('/organico')}>
-                  <div className="hub-card__icon">🌱</div>
-                  <h3 className="hub-card__title">Comando Orgânico</h3>
-                  <p className="hub-card__desc">Todos os leads que entraram pelo orgânico (formulários do site), da caixa de entrada ao fechamento.</p>
-                  <span className="hub-card__status hub-card__status--live">Ao vivo</span>
-                </button>
-              </div>
+                </button>              </div>
             </section>
           )}
 
