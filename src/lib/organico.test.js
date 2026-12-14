@@ -1,0 +1,100 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  ORIGEM_FIELD,
+  isOrganico,
+  normalizeDeal,
+  normalizeLead,
+  mergeOrganico,
+  filterOrganico,
+  countOrganico,
+} from './organico.js'
+
+const F = ORIGEM_FIELD
+
+test('isOrganico reconhece Origem 299 no negócio (custom_fields) e no lead (raiz)', () => {
+  assert.equal(isOrganico({ custom_fields: { [F]: 299 } }), true)
+  assert.equal(isOrganico({ [F]: 299 }), true)
+  assert.equal(isOrganico({ custom_fields: { [F]: 370 } }), false)
+  assert.equal(isOrganico({ custom_fields: { [F]: null } }), false)
+  assert.equal(isOrganico({ custom_fields: {} }), false)
+  assert.equal(isOrganico({}), false)
+})
+
+const ctx = { pipelines: { 84: '2026 - FDC - Pós-Negócios (T12)' }, users: { 1: 'Fernando' } }
+
+test('normalizeDeal monta a linha de um negócio perdido', () => {
+  const e = normalizeDeal(
+    { id: 123, title: 'PGN - Maria', status: 'lost', lost_reason: 'Sem retorno', pipeline_id: 84, owner_id: 1, add_time: '2026-04-02T10:00:00Z' },
+    ctx,
+  )
+  assert.equal(e.key, 'negocio-123')
+  assert.equal(e.tipo, 'negocio')
+  assert.equal(e.nome, 'PGN - Maria')
+  assert.equal(e.situacao, 'perdido')
+  assert.equal(e.motivoPerda, 'Sem retorno')
+  assert.equal(e.programa, '2026 - FDC - Pós-Negócios (T12)')
+  assert.equal(e.vendedor, 'Fernando')
+  assert.equal(e.ano, 2026)
+  assert.equal(e.entrada, '2026-04-02T10:00:00Z')
+  assert.equal(e.url, 'https://pekate.pipedrive.com/deal/123')
+  assert.equal(e.dealId, 123)
+})
+
+test('normalizeDeal sem dono e funil desconhecido mostra "—"; open/won viram aberto/ganho', () => {
+  const base = { id: 5, title: 'X', pipeline_id: 999, owner_id: null, add_time: '2025-01-01T00:00:00Z' }
+  const aberto = normalizeDeal({ ...base, status: 'open' }, ctx)
+  assert.equal(aberto.vendedor, '—')
+  assert.equal(aberto.programa, '—')
+  assert.equal(aberto.situacao, 'aberto')
+  assert.equal(aberto.motivoPerda, null)
+  assert.equal(normalizeDeal({ ...base, status: 'won' }, ctx).situacao, 'ganho')
+})
+
+test('normalizeLead: caixa de entrada, programa pela etiqueta, senão pelo formulário', () => {
+  const lctx = { users: { 1: 'Fernando' }, leadLabels: { 'uuid-c': 'C-Level' } }
+  const lead = { id: 'abc', title: 'Bruno Arias', owner_id: 1, label_ids: ['uuid-c'], channel_id: 'C-LEVEL', add_time: '2026-12-13T02:03:43.782Z', deal_id: null }
+  const e = normalizeLead(lead, lctx)
+  assert.equal(e.key, 'lead-abc')
+  assert.equal(e.tipo, 'lead')
+  assert.equal(e.situacao, 'caixa')
+  assert.equal(e.programa, 'C-Level')
+  assert.equal(e.vendedor, 'Fernando')
+  assert.equal(e.url, 'https://pekate.pipedrive.com/leads/inbox/abc')
+  assert.equal(e.ano, 2026)
+  assert.equal(e.dealId, null)
+  assert.equal(normalizeLead({ ...lead, label_ids: [] }, lctx).programa, 'C-LEVEL')
+  assert.equal(normalizeLead({ ...lead, label_ids: [], channel_id: null }, lctx).programa, '—')
+})
+
+const entry = (over) => ({ key: over.tipo + '-' + over.id, dealId: null, ...over })
+
+test('mergeOrganico tira lead já convertido, mantém lead órfão e ordena por entrada desc', () => {
+  const deals = [entry({ tipo: 'negocio', id: 10, dealId: 10, entrada: '2026-01-01T00:00:00Z' })]
+  const leads = [
+    entry({ tipo: 'lead', id: 'a', dealId: 10, entrada: '2026-12-01T00:00:00Z' }),
+    entry({ tipo: 'lead', id: 'b', dealId: 99, entrada: '2026-12-05T00:00:00Z' }),
+  ]
+  const out = mergeOrganico(deals, leads)
+  assert.deepEqual(out.map((e) => e.key), ['lead-b', 'negocio-10'])
+})
+
+const amostra = [
+  { key: '1', ano: 2026, programa: 'GECOM', situacao: 'caixa' },
+  { key: '2', ano: 2026, programa: 'LDI', situacao: 'perdido' },
+  { key: '3', ano: 2025, programa: 'LDI', situacao: 'ganho' },
+  { key: '4', ano: 2020, programa: 'GECOM', situacao: 'aberto' },
+]
+
+test('filterOrganico filtra por ano, programa e situação; "todos" não filtra', () => {
+  const todos = { ano: 'todos', programa: 'todos', situacao: 'todos' }
+  assert.equal(filterOrganico(amostra, todos).length, 4)
+  assert.deepEqual(filterOrganico(amostra, { ...todos, ano: 2026 }).map((e) => e.key), ['1', '2'])
+  assert.deepEqual(filterOrganico(amostra, { ...todos, programa: 'LDI' }).map((e) => e.key), ['2', '3'])
+  assert.deepEqual(filterOrganico(amostra, { ...todos, situacao: 'caixa' }).map((e) => e.key), ['1'])
+})
+
+test('countOrganico conta cada situação e o total é a soma', () => {
+  assert.deepEqual(countOrganico(amostra), { total: 4, caixa: 1, aberto: 1, ganho: 1, perdido: 1 })
+  assert.deepEqual(countOrganico([]), { total: 0, caixa: 0, aberto: 0, ganho: 0, perdido: 0 })
+})
