@@ -11,6 +11,7 @@ import { MetasSemanais } from './pages/MetasSemanais.jsx'
 import { LauraChats } from './pages/LauraChats.jsx'
 import { MetaAdsDash } from './pages/MetaAdsDash.jsx'
 import { ComandoEventos } from './pages/ComandoEventos.jsx'
+import { ComandoOrganico } from './pages/ComandoOrganico.jsx'
 import { DocsWiki } from './pages/DocsWiki.jsx'
 import { TvMode } from './pages/TvMode.jsx'
 import './theme.css'
@@ -31,6 +32,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
           <Route path="/laura-chats" element={<LauraChats />} />
           <Route path="/meta-ads" element={<MetaAdsDash />} />
           <Route path="/eventos" element={<ComandoEventos />} />
+          <Route path="/organico" element={<ComandoOrganico />} />
           <Route path="/documentacao" element={<DocsWiki />} />
           <Route path="/tv" element={<TvMode />} />
         </Routes>
