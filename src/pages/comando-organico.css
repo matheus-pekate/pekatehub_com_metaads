@@ -1,0 +1,201 @@
+/* =================================================================
+   Comando Orgânico — mesma linguagem visual do Comando Eventos
+   ================================================================= */
+
+.pkt-organico-page {
+  --laranja: #cb5b36;
+  --laranja-vivo: #fe8f20;
+  --linha: rgba(var(--t-ink2), .10);
+  --linha-strong: rgba(var(--t-ink2), .18);
+
+  min-height: 100vh;
+  background: var(--t-cream-off);
+  color: var(--t-text);
+  font-family: "Lato", "Helvetica Neue", Arial, sans-serif;
+  padding: 28px 40px 60px;
+}
+
+/* ── Topbar ── */
+.pkt-organico-topbar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 22px;
+  flex-wrap: wrap;
+}
+
+.pkt-organico-topbar__home,
+.pkt-organico-topbar__refresh {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid var(--linha-strong);
+  background: var(--t-surface);
+  color: var(--t-text);
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.pkt-organico-topbar__title { display: flex; flex-direction: column; }
+
+.pkt-organico-topbar__eyebrow {
+  font-size: 13px;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--t-text-teal);
+}
+
+.pkt-organico-topbar__name {
+  font-family: "Barlow Condensed", "Lato", sans-serif;
+  font-style: italic;
+  font-weight: 900;
+  font-size: 30px;
+  margin: 0;
+}
+
+.pkt-organico-topbar__name em { font-style: normal; color: var(--laranja-vivo); }
+
+.pkt-organico-topbar__spacer { flex: 1; }
+
+.pkt-organico-topbar__summary {
+  display: flex;
+  gap: 22px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--t-text-teal-2);
+}
+
+.pkt-organico-topbar__stat {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  border: none;
+  background: none;
+  padding: 2px 4px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: opacity .15s ease;
+}
+
+.pkt-organico-topbar__stat:hover { opacity: .7; }
+.pkt-organico-topbar__stat--active { border-bottom-color: var(--laranja-vivo); }
+
+.pkt-organico-topbar__stat strong {
+  font-family: "Barlow Condensed", sans-serif;
+  font-weight: 800;
+  font-size: 24px;
+  color: var(--t-text);
+}
+
+.pkt-organico-topbar__error { color: var(--t-accent); font-size: 13px; }
+
+/* ── Filtros ── */
+.pkt-organico-filters {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.pkt-organico-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--t-text-teal);
+}
+
+.pkt-organico-filters select {
+  min-width: 170px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--linha-strong);
+  background: var(--t-surface);
+  color: var(--t-text);
+  font: 14px "Lato", sans-serif;
+}
+
+.pkt-organico-filters__hint {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--t-text-teal);
+}
+
+/* ── Tabela ── */
+.pkt-organico-table-wrap {
+  background: var(--t-surface);
+  border: 1px solid var(--linha);
+  border-radius: 14px;
+  overflow-x: auto;
+}
+
+.pkt-organico-empty {
+  color: var(--t-text-teal);
+  font-size: 16px;
+  padding: 60px 0;
+  text-align: center;
+  margin: 0;
+}
+
+.pkt-organico-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+
+.pkt-organico-table th {
+  text-align: left;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--t-text-teal);
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--linha-strong);
+}
+
+.pkt-organico-table td {
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--linha);
+  vertical-align: middle;
+}
+
+.pkt-organico-table tbody tr:last-child td { border-bottom: none; }
+.pkt-organico-table tbody tr:hover { background: var(--t-cream-off); }
+
+.pkt-organico-table__nome { font-weight: 700; }
+
+.pkt-organico-table__motivo {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--t-text-teal);
+}
+
+.pkt-organico-table__link {
+  color: var(--t-accent);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.pkt-organico-table__link:hover { text-decoration: underline; }
+
+.pkt-organico-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pkt-organico-badge--caixa { background: rgba(254, 143, 32, .16); color: #b85f00; }
+.pkt-organico-badge--aberto { background: rgba(8, 55, 63, .10); color: var(--t-text); }
+.pkt-organico-badge--ganho { background: rgba(45, 168, 104, .16); color: #1d7a4a; }
+.pkt-organico-badge--perdido { background: rgba(203, 91, 54, .12); color: var(--laranja); }
