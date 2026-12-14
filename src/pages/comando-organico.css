@@ -2,12 +2,16 @@
    Comando Orgânico — mesma linguagem visual do Comando Eventos
    ================================================================= */
 
+/* Variáveis no painel (usado na página /organico e dentro do Meta Ads) */
+.pkt-organico-panel,
 .pkt-organico-page {
   --laranja: #cb5b36;
   --laranja-vivo: #fe8f20;
   --linha: rgba(var(--t-ink2), .10);
   --linha-strong: rgba(var(--t-ink2), .18);
+}
 
+.pkt-organico-page {
   min-height: 100vh;
   background: var(--t-cream-off);
   color: var(--t-text);
@@ -352,3 +356,21 @@
 
 .pkt-organico-pizza__pct { text-align: right; color: var(--t-text-teal); font-size: 13px; }
 .pkt-organico-pizza__nome { color: var(--t-text-teal-2); }
+
+/* ── Linha de contadores do painel ── */
+.pkt-organico-statsbar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.pkt-organico-statsbar__title {
+  font-family: "Barlow Condensed", "Lato", sans-serif;
+  font-style: italic;
+  font-weight: 900;
+  font-size: 34px;
+  margin: 0;
+  color: #2E9E6A;
+}
