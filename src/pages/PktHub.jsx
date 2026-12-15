@@ -1484,6 +1484,12 @@ export function PktHub() {
                   <p className="hub-card__desc">Encontros confirmados de todos os programas e os conflitos de agenda, direto do Monday.</p>
                   <span className="hub-card__status hub-card__status--live">Ao vivo</span>
                 </button>
+                <button className="hub-card" onClick={() => navigate('/rentabilidade')}>
+                  <div className="hub-card__icon">💰</div>
+                  <h3 className="hub-card__title">Rentabilidade PAEX</h3>
+                  <p className="hub-card__desc">Receita, custo de professores e logística e margem final de cada cliente da carteira ativa.</p>
+                  <span className="hub-card__status hub-card__status--live">Ao vivo</span>
+                </button>
               </div>
             </section>
           )}
