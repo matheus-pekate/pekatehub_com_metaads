@@ -1,349 +1,459 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useRentabilidadePaex } from '../hooks/useRentabilidadePaex'
-import { agruparSessoes, classeMargem, mapaClienteTipo, ordenarClientes, porMes, totaisCarteira } from '../lib/rentabilidade'
+import { cancelamentos, classeMargem, mapa as montarMapa, nice, ordenar, porMes, porModalidade, porTema, porTipo, ticks, totais } from '../lib/rentabilidade'
 import './rentabilidade-paex.css'
 
-const ABAS = [
-  { id: 'geral', label: 'Visão geral' },
-  { id: 'atividades', label: 'Atividades' },
-  { id: 'clientes', label: 'Clientes' },
-  { id: 'cancelamentos', label: 'Cancelamentos e alertas' },
-]
+// Cópia visual do artefato "Rentabilidade PAEX 2026 — Carteira ativa": mesma ordem de seções, mesmos gráficos,
+// mesmas cores (tema escuro do artefato) — só que lendo o cálculo que o n8n grava no Supabase.
 
+const COR = {
+  prof: 'var(--rx-critical)', log: 'var(--rx-warn)', roy: 'var(--rx-chart-muted)', mf: 'var(--rx-ok)',
+  c0: 'var(--rx-c0)', c1: 'var(--rx-c1)', c0hex: '#e08363',
+}
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 
-// Partes da receita, na ordem em que aparecem na barra de cada cliente.
-const PARTES = [
-  { campo: 'pct_professores', label: 'Professores', cor: '#08373F' },
-  { campo: 'pct_logistica', label: 'Logística', cor: '#FE8F20' },
-  { campo: 'pct_royalties', label: 'Royalties FDC', cor: '#B9C4C6' },
-  { campo: 'pct_margem_final', label: 'Margem final', cor: '#5FA8AD' },
-]
+const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+const NUM = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 })
+const NUM1 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 })
+const brl = (v) => BRL.format(v)
+const num = (v) => NUM.format(v)
+const PCT = (v) => (v == null || isNaN(v) ? '—' : NUM1.format(v * 100) + '%')
+const MIL = (v) => 'R$ ' + NUM1.format(v / 1000) + ' mil'
+const dt = (v) => (v ? v.slice(8, 10) + '/' + v.slice(5, 7) + '/' + v.slice(0, 4) : '—')
 
-const brl = (v) => (v === null || v === undefined ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }))
-const mil = (v) => (Math.abs(v) >= 1e6 ? `R$ ${(v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} mi` : `R$ ${Math.round(v / 1000).toLocaleString('pt-BR')} mil`)
-const pct = (v, casas = 1) => (v === null || v === undefined ? '—' : `${(v * 100).toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas })}%`)
-const num = (v, casas = 0) => (v ?? 0).toLocaleString('pt-BR', { maximumFractionDigits: casas })
+// ---------- infraestrutura dos gráficos (largura do card, medida de texto, tooltip) ----------
 
-function Barra({ valor, maximo, cor = 'var(--petroleo)' }) {
-  const w = maximo ? Math.max(0, (valor / maximo) * 100) : 0
-  return <span className="pkt-rent-barra"><i style={{ width: `${w}%`, background: cor }} /></span>
+function useLargura() {
+  const ref = useRef(null)
+  const [w, setW] = useState(0)
+  useLayoutEffect(() => {
+    if (!ref.current) return
+    const ro = new ResizeObserver(([e]) => setW(Math.floor(e.contentRect.width)))
+    ro.observe(ref.current)
+    setW(Math.floor(ref.current.clientWidth))
+    return () => ro.disconnect()
+  }, [])
+  return [ref, w || 600]
 }
 
-function TabelaGrupos({ grupos, rotulo }) {
-  const maximo = Math.max(0, ...grupos.map((g) => g.custo_direto))
+let ctxMedida
+function larguraTexto(txt) {
+  if (!ctxMedida) {
+    ctxMedida = document.createElement('canvas').getContext('2d')
+    ctxMedida.font = '11px ' + getComputedStyle(document.documentElement).getPropertyValue('--rx-sans')
+  }
+  return ctxMedida.measureText(String(txt)).width
+}
+
+function useTip() {
+  const [tip, setTip] = useState(null)
+  const mostrar = (el, ev, linhas) => {
+    const b = el.getBoundingClientRect()
+    setTip({ x: ev.clientX - b.left + 12, y: ev.clientY - b.top + 12, cx: ev.clientX - b.left, w: b.width, linhas })
+  }
+  return [tip, mostrar, () => setTip(null)]
+}
+
+function Tip({ tip }) {
+  const ref = useRef(null)
+  const [x, setX] = useState(0)
+  useLayoutEffect(() => {
+    if (!tip || !ref.current) return
+    const w = ref.current.offsetWidth
+    setX(tip.x + w > tip.w ? Math.max(0, tip.cx - w - 12) : tip.x)
+  }, [tip])
+  if (!tip) return null
   return (
-    <table className="pkt-rent-tabela">
-      <thead>
-        <tr><th>{rotulo}</th><th className="num">Sessões</th><th className="num">Canceladas</th><th className="num">Custo direto</th><th className="num">Custo / sessão</th><th aria-label="proporção" /></tr>
-      </thead>
-      <tbody>
-        {grupos.map((g) => (
-          <tr key={g.chave}>
-            <td>{g.chave}</td>
-            <td className="num">{num(g.sessoes)}</td>
-            <td className="num">{num(g.canceladas)}</td>
-            <td className="num">{brl(g.custo_direto)}</td>
-            <td className="num">{g.sessoes ? brl(g.custo_medio) : '—'}</td>
-            <td className="pkt-rent-col-barra"><Barra valor={g.custo_direto} maximo={maximo} /></td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <div ref={ref} className="rx-tip" style={{ left: x, top: tip.y }}>
+      {tip.linhas.map((l, i) => <div key={i} style={i ? undefined : { fontWeight: 600 }}>{l}</div>)}
+    </div>
   )
 }
 
-const COLUNAS_CLIENTES = [
-  { campo: 'cliente', label: 'Cliente' },
-  { campo: 'receita', label: 'Receita', fmt: brl },
-  { campo: 'professores', label: 'Professores', fmt: brl },
-  { campo: 'logistica', label: 'Logística', fmt: brl },
-  { campo: 'custo_direto', label: 'Custo direto', fmt: brl },
-  { campo: 'margem_final', label: 'Margem final', fmt: brl },
-  { campo: 'pct_margem_final', label: '% margem', fmt: (v) => pct(v) },
-  { campo: 'sessoes', label: 'Sessões', fmt: num },
-  { campo: 'canceladas', label: 'Canc.', fmt: num },
-  { campo: 'horas_tec_mes', label: 'H. téc./mês', fmt: (v) => num(v, 1) },
+function EixoX({ x, valores, fmt, y }) {
+  return (
+    <g transform={`translate(0,${y})`} className="rx-eixo">
+      {valores.map((v) => (
+        <g key={v} transform={`translate(${x(v)},0)`}>
+          <line y2={6} />
+          <text y={9} dy="0.71em" textAnchor="middle">{fmt(v)}</text>
+        </g>
+      ))}
+    </g>
+  )
+}
+
+// Barras horizontais empilhadas (o "hstack" do artefato).
+function BarrasH({ rows, label, keys, colors, names, pct, fmt, end, aria }) {
+  const [ref, W] = useLargura()
+  const [tip, mostrar, esconder] = useTip()
+  const bh = 18, gap = 6
+  const lw = Math.max(0, ...rows.map((r) => larguraTexto(r[label])))
+  const m = { l: Math.min(lw + 8, W * 0.4), r: pct ? 24 : 70, t: 4, b: 22 }
+  const H = m.t + m.b + rows.length * (bh + gap)
+  const max = pct ? 1 : Math.max(0, ...rows.map((r) => keys.reduce((s, k) => s + (r[k] || 0), 0))) || 1
+  const x = (v) => m.l + (v / max) * (W - m.r - m.l)
+  const tk = ticks(0, max, Math.max(2, Math.floor((W - m.l) / 90)))
+  const tf = pct ? (v) => Math.round(v * 100) + '%' : (v) => NUM.format(v / 1000) + 'k'
+  return (
+    <div className="rx-chart" ref={ref}>
+      <svg role="img" aria-label={aria} height={H} viewBox={`0 0 ${W} ${H}`}>
+        <EixoX x={x} valores={tk} fmt={tf} y={H - m.b} />
+        {rows.map((r, i) => {
+          const y = m.t + i * (bh + gap)
+          let x0 = 0
+          return (
+            <g key={r[label]}>
+              <text x={m.l - 6} y={y + bh / 2} dy="0.35em" textAnchor="end">{r[label]}</text>
+              {keys.map((k, j) => {
+                const v = Math.max(0, r[k] || 0)
+                const el = <rect key={k} x={x(x0)} y={y} height={bh} width={Math.max(0, x(x0 + v) - x(x0))} style={{ fill: colors[j] }}
+                  onMouseMove={(ev) => mostrar(ref.current, ev, [r[label], ...keys.map((kk, jj) => `${names[jj]}: ${fmt(r, kk)}`)])}
+                  onMouseLeave={esconder} />
+                x0 += v
+                return el
+              })}
+              {!pct && end && <text x={x(x0) + 4} y={y + bh / 2} dy="0.35em">{end(r)}</text>}
+            </g>
+          )
+        })}
+      </svg>
+      <Tip tip={tip} />
+    </div>
+  )
+}
+
+function GraficoMensal({ rows, ano }) {
+  const [ref, W] = useLargura()
+  const [tip, mostrar, esconder] = useTip()
+  const H = 240, m = { l: 48, r: 8, t: 8, b: 24 }
+  const n = rows.length || 1
+  const step = (W - m.l - m.r) / (n + 0.25)
+  const bw = step * 0.75
+  const bx = (i) => m.l + step * 0.25 + i * step
+  const [, ymax] = nice(0, Math.max(0, ...rows.map((r) => r.custo_direto)) || 1)
+  const y = (v) => H - m.b - (v / ymax) * (H - m.b - m.t)
+  return (
+    <div className="rx-chart" ref={ref}>
+      <svg role="img" aria-label="Custo direto mês a mês" height={H} viewBox={`0 0 ${W} ${H}`}>
+        <g className="rx-eixo rx-eixo--grade">
+          {ticks(0, ymax, 5).map((v) => (
+            <g key={v} transform={`translate(${m.l},${y(v)})`}>
+              <line x2={W - m.l - m.r} />
+              <text x={-3} dy="0.32em" textAnchor="end">{NUM.format(v / 1000) + 'k'}</text>
+            </g>
+          ))}
+        </g>
+        <g className="rx-eixo" transform={`translate(0,${H - m.b})`}>
+          <path className="rx-dominio" d={`M${m.l},6V0H${W - m.r}V6`} />
+          {rows.map((r, i) => (
+            <g key={r.mes} transform={`translate(${bx(i) + bw / 2},0)`}>
+              <line y2={6} className="rx-eixo-tick" />
+              <text y={9} dy="0.71em" textAnchor="middle">{MESES[+r.mes.slice(5) - 1]}</text>
+            </g>
+          ))}
+        </g>
+        {rows.map((r, i) => {
+          const linhas = [MESES[+r.mes.slice(5) - 1] + '/' + ano, 'Professores: ' + brl(r.professores), 'Logística: ' + brl(r.logistica), 'Sessões: ' + r.sessoes]
+          const ev = { onMouseMove: (e) => mostrar(ref.current, e, linhas), onMouseLeave: esconder }
+          return (
+            <g key={r.mes}>
+              <rect x={bx(i)} width={bw} y={y(r.professores)} height={Math.max(0, y(0) - y(r.professores))} style={{ fill: COR.prof }} {...ev} />
+              <rect x={bx(i)} width={bw} y={y(r.professores + r.logistica)} height={Math.max(0, y(r.professores) - y(r.professores + r.logistica))} style={{ fill: COR.log }} {...ev} />
+            </g>
+          )
+        })}
+      </svg>
+      <Tip tip={tip} />
+    </div>
+  )
+}
+
+function GraficoHorasTec({ clientes, ano }) {
+  const [ref, W] = useLargura()
+  const [tip, mostrar, esconder] = useTip()
+  const rows = [...clientes].filter((r) => r.horas_tecnicas > 0).sort((a, b) => b.horas_tec_mes - a.horas_tec_mes)
+  const bh = 18, gap = 6
+  const lw = Math.max(0, ...rows.map((r) => larguraTexto(r.cliente)))
+  const m = { l: Math.min(lw + 8, W * 0.4), r: 110, t: 4, b: 22 }
+  const H = m.t + m.b + rows.length * (bh + gap)
+  const [, max] = nice(0, Math.max(0, ...rows.map((r) => r.horas_tec_mes)) || 1)
+  const x = (v) => m.l + (v / max) * (W - m.r - m.l)
+  return (
+    <div className="rx-chart" ref={ref}>
+      <svg role="img" aria-label={`Horas técnicas por mês de contrato em ${ano}, por cliente`} height={H} viewBox={`0 0 ${W} ${H}`}>
+        <EixoX x={x} valores={ticks(0, max, Math.max(2, Math.floor((W - m.l - m.r) / 70)))} fmt={(v) => NUM1.format(v) + ' h'} y={H - m.b} />
+        {rows.map((r, i) => {
+          const y = m.t + i * (bh + gap)
+          return (
+            <g key={r.cliente}>
+              <text x={m.l - 6} y={y + bh / 2} dy="0.35em" textAnchor="end">{r.cliente}</text>
+              <rect x={m.l} y={y} height={bh} width={Math.max(0, x(r.horas_tec_mes) - m.l)} style={{ fill: r.meses < 12 ? COR.c1 : COR.c0 }}
+                onMouseMove={(ev) => mostrar(ref.current, ev, [r.cliente, 'Horas técnicas no ano: ' + NUM1.format(r.horas_tecnicas) + ' h',
+                  'Por mês de contrato: ' + NUM1.format(r.horas_tec_mes) + ' h', `Meses em ${ano}: ` + r.meses, 'Custo: ' + brl(r.custo_hora_tec)])}
+                onMouseLeave={esconder} />
+              <text x={x(r.horas_tec_mes) + 4} y={y + bh / 2} dy="0.35em">{NUM1.format(r.horas_tec_mes) + ' h/mês · ' + NUM1.format(r.horas_tecnicas) + ' h'}</text>
+            </g>
+          )
+        })}
+      </svg>
+      <Tip tip={tip} />
+    </div>
+  )
+}
+
+function Tabela({ cols, rows, chave }) {
+  return (
+    <div className="rx-tw">
+      <table>
+        <thead><tr>{cols.map(([k, label]) => <th key={k}>{label}</th>)}</tr></thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={chave ? chave(r) : i}>
+              {cols.map(([k, , f, cls]) => (
+                <td key={k} className={typeof cls === 'function' ? cls(r) : cls}>{f ? f(r[k], r) : r[k]}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+const Legenda = ({ itens }) => (
+  <div className="rx-legend">{itens.map(([cor, txt]) => <span key={txt}><i style={{ background: cor }} />{txt}</span>)}</div>
+)
+
+const COLS_DETALHE = [
+  ['cliente', 'Cliente'], ['mensalidade', 'Mensalidade', brl], ['entrada', 'Entrada', dt], ['meses', 'Meses em ANO', num],
+  ['receita', 'Receita', brl], ['royalties', 'Royalties', brl], ['professores', 'Professores', brl], ['logistica', 'Logística', brl],
+  ['custo_direto', 'Custo direto', brl], ['pct_professores', '% prof.', PCT], ['pct_logistica', '% log.', PCT],
+  ['pct_margem_direta', 'Rent. direta', PCT], ['margem_final', 'Margem final', brl],
+  ['pct_margem_final', '% margem', PCT, (r) => classeMargem(r.pct_margem_final)], ['sessoes', 'Sessões', num],
+  ['presenciais', 'Presenciais', num], ['horas_tecnicas', 'Horas técnicas', (v) => NUM1.format(v)],
+  ['horas_tec_mes', 'H. téc./mês', (v) => NUM1.format(v)], ['custo_hora_tec', 'Custo h. técnica', brl],
 ]
 
 export function RentabilidadePaex() {
   const navigate = useNavigate()
   const { anos, ano, dados, loading, error, escolherAno, refresh } = useRentabilidadePaex()
-  const [aba, setAba] = useState('geral')
-  const [ordem, setOrdem] = useState({ campo: 'custo_direto', dir: 'desc' })
+  const [ordem, setOrdem] = useState({ k: 'pct_margem_final', asc: true })
+
+  useEffect(() => { document.title = 'Rentabilidade PAEX · PKT-HUB' }, [])
 
   const clientes = useMemo(() => dados?.clientes || [], [dados])
   const sessoes = useMemo(() => dados?.sessoes || [], [dados])
   const alertas = dados?.alertas || []
-  const t = useMemo(() => totaisCarteira(clientes), [clientes])
-  const porTipo = useMemo(() => agruparSessoes(sessoes, 'tipo'), [sessoes])
-  const porTema = useMemo(() => agruparSessoes(sessoes, 'tema', (s) => s.tipo === 'Monitoria'), [sessoes])
-  const porModalidade = useMemo(() => agruparSessoes(sessoes, 'modalidade'), [sessoes])
-  const meses = useMemo(() => (ano ? porMes(sessoes, ano) : []), [sessoes, ano])
-  const mapa = useMemo(() => mapaClienteTipo(sessoes), [sessoes])
-  const ordenados = useMemo(() => ordenarClientes(clientes, ordem.campo, ordem.dir), [clientes, ordem])
-  const porMargem = useMemo(() => ordenarClientes(clientes, 'pct_margem_final', 'asc'), [clientes])
-  const comCancel = useMemo(() => ordenarClientes(clientes.filter((c) => c.canceladas || c.fora_prazo), 'prof_excluido_canc', 'desc'), [clientes])
+  const t = useMemo(() => totais(clientes), [clientes])
+  const g = useMemo(() => ({
+    tipo: porTipo(sessoes), tema: porTema(sessoes), mes: porMes(sessoes), mod: porModalidade(sessoes),
+    canc: cancelamentos(sessoes), mapa: montarMapa(sessoes),
+  }), [sessoes])
 
-  const maxMes = Math.max(0, ...meses.map((m) => m.custo_direto))
+  const porMargem = useMemo(() => [...clientes].sort((a, b) => a.pct_margem_final - b.pct_margem_final), [clientes])
+  const lo = porMargem[0], hi = porMargem[porMargem.length - 1]
   const atualizado = dados?.atualizado_em ? new Date(dados.atualizado_em) : null
-
-  const ordenarPor = (campo) => setOrdem((o) => ({ campo, dir: o.campo === campo && o.dir === 'desc' ? 'asc' : 'desc' }))
+  const semAtividade = alertas.filter((a) => /sem atividade/i.test(a.tipo)).map((a) => a.cliente)
+  const entraram = clientes.filter((c) => c.meses < 12)
 
   return (
-    <div className="pkt-rent-page">
-      <header className="pkt-rent-topbar">
-        <button className="pkt-rent-topbar__btn" onClick={() => navigate('/pkt-hub')} aria-label="Voltar ao hub">←</button>
-        <div className="pkt-rent-topbar__title">
-          <span className="pkt-rent-topbar__eyebrow">Pekatê Brasil · Operação</span>
-          <h1 className="pkt-rent-topbar__name">Rentabilidade PAEX <em>{ano || ''}</em></h1>
-        </div>
-        <div className="pkt-rent-topbar__spacer" />
+    <div className="rx-page">
+      <nav className="rx-hubbar">
+        <button onClick={() => navigate('/pkt-hub')} aria-label="Voltar ao hub">← Operação</button>
+        <span className="rx-hubbar__esp" />
         {anos.length > 1 && (
-          <select className="pkt-rent-ano" value={ano || ''} onChange={(e) => escolherAno(Number(e.target.value))} aria-label="Ano">
+          <select value={ano || ''} onChange={(e) => escolherAno(Number(e.target.value))} aria-label="Ano">
             {anos.map((a) => <option key={a} value={a}>{a}</option>)}
           </select>
         )}
-        {atualizado && (
-          <span className="pkt-rent-topbar__hora">
-            Recalculado em {atualizado.toLocaleDateString('pt-BR')} às {atualizado.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
-          </span>
-        )}
-        <button className="pkt-rent-topbar__btn" onClick={refresh} title="Recarregar" aria-label="Recarregar">⟳</button>
-      </header>
+        <button onClick={refresh} title="Recarregar" aria-label="Recarregar">⟳</button>
+      </nav>
 
-      {loading && !dados && <p className="pkt-rent-vazio">Carregando…</p>}
-      {error && <p className="pkt-rent-vazio">Não foi possível carregar a rentabilidade ({error}). Tente recarregar (⟳).</p>}
-      {!loading && !error && !dados && (
-        <p className="pkt-rent-vazio">Ainda não há cálculo gravado. O n8n recalcula a cada 2 horas, das 7h às 19h.</p>
-      )}
+      {loading && !dados && <p className="rx-msg">Carregando…</p>}
+      {error && <p className="rx-msg">Não foi possível carregar estes dados ({error}). Tente recarregar (⟳).</p>}
+      {!loading && !error && !dados && <p className="rx-msg">Ainda não há cálculo gravado. O n8n recalcula a cada 2 horas, das 7h às 19h.</p>}
 
       {dados && (
-        <>
-          <section className="pkt-rent-hero">
-            <p className="pkt-rent-hero__sub">
-              Carteira ATIVA PAEX · {t.clientes} clientes · jan–dez/{ano} · dados do Monday (01-EMPRESAS e quadros LOGÍSTICA), recalculados automaticamente
+        <div className="px" lang="pt-BR">
+          <header>
+            <h1>Rentabilidade PAEX {ano} — carteira ATIVA PAEX</h1>
+            <p className="sub">
+              Ano de {ano} (jan–dez; dezembro é agenda prevista) · recalculado do Monday
+              {atualizado && <> em {atualizado.toLocaleDateString('pt-BR')} às {atualizado.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</>}
+              {' '}· royalties FDC de 30% descontados
             </p>
-            <p className="pkt-rent-hero__frase">
-              A carteira fatura <b>{mil(t.receita)}</b> no ano. Professores e logística consomem <b>{pct(t.pct_professores + t.pct_logistica)}</b> da receita,
-              os royalties FDC levam <b>{pct(t.pct_royalties, 0)}</b> e sobra uma margem final de <b>{pct(t.pct_margem_final)}</b> ({mil(t.margem_final)}).
+            <p className="lead">
+              Os <b>{num(t.clientes)}</b> clientes com atividade em {ano} somam <b>{brl(t.receita)}</b> de receita. Depois dos royalties e do
+              custo direto (professores e logística), a margem final é de <b>{PCT(t.pct_margem_final)}</b>.{' '}
+              {lo && <span>A menor margem final é de {lo.cliente} ({PCT(lo.pct_margem_final)}) e a maior, de {hi.cliente} ({PCT(hi.pct_margem_final)}).</span>}
             </p>
+            {dados.truncado && <p className="sub warn">Atenção: o Monday devolveu mais itens do que o limite de uma leitura; os números podem estar incompletos.</p>}
+          </header>
+
+          <section>
+            <div className="tiles">
+              <div className="card tile"><div className="lbl">Receita do ano</div><div className="val">{brl(t.receita)}</div><div className="pct">mensalidade × meses de contrato</div></div>
+              <div className="card tile"><div className="lbl">Royalties FDC (30%)</div><div className="val">{brl(t.royalties)}</div><div className="pct">30% da receita</div></div>
+              <div className="card tile"><div className="lbl">Professores</div><div className="val">{brl(t.professores)}</div><div className="pct">{PCT(t.pct_professores)} da receita</div></div>
+              <div className="card tile"><div className="lbl">Logística</div><div className="val">{brl(t.logistica)}</div><div className="pct">{PCT(t.pct_logistica)} da receita</div></div>
+              <div className="card tile"><div className="lbl">Custo direto</div><div className="val">{brl(t.custo_direto)}</div><div className="pct">rentabilidade direta {PCT(t.pct_margem_direta)}</div></div>
+              <div className="card tile"><div className="lbl">Margem final</div><div className="val">{brl(t.margem_final)}</div><div className="pct">{PCT(t.pct_margem_final)} da receita</div></div>
+            </div>
           </section>
 
-          <div className="pkt-rent-kpis">
-            <div className="pkt-rent-kpi"><span>Receita no ano</span><strong>{mil(t.receita)}</strong><small>mensalidade × meses de contrato</small></div>
-            <div className="pkt-rent-kpi"><span>Custo direto</span><strong>{mil(t.custo_direto)}</strong><small>{pct(t.pct_professores)} professores · {pct(t.pct_logistica)} logística</small></div>
-            <div className="pkt-rent-kpi"><span>Royalties FDC</span><strong>{mil(t.royalties)}</strong><small>30% da receita</small></div>
-            <div className="pkt-rent-kpi pkt-rent-kpi--destaque"><span>Margem final</span><strong>{pct(t.pct_margem_final)}</strong><small>{mil(t.margem_final)} · direta {pct(t.pct_margem_direta)}</small></div>
-            <div className="pkt-rent-kpi"><span>Sessões realizadas</span><strong>{num(t.sessoes)}</strong><small>{num(t.canceladas)} canceladas</small></div>
+          <section className="card">
+            <h2>Para onde vai a mensalidade, por cliente</h2>
+            <p className="sub">% da receita {ano} · ordenado da menor para a maior margem final</p>
+            <Legenda itens={[[COR.prof, 'Professores'], [COR.log, 'Logística'], [COR.roy, 'Royalties FDC'], [COR.mf, 'Margem final']]} />
+            <BarrasH rows={porMargem.map((r) => ({ ...r, mf: Math.max(0, r.pct_margem_final) }))} label="cliente"
+              keys={['pct_professores', 'pct_logistica', 'pct_royalties', 'mf']} colors={[COR.prof, COR.log, COR.roy, COR.mf]}
+              names={['Professores', 'Logística', 'Royalties FDC', 'Margem final']} pct aria="Divisão percentual da receita por cliente"
+              fmt={(r, k) => PCT(k === 'mf' ? r.pct_margem_final : r[k]) + (k === 'mf' ? ' (' + brl(r.margem_final) + ')' : '')} />
+          </section>
+
+          <section className="card">
+            <h2>Custo direto por cliente</h2>
+            <p className="sub">R$ em {ano} · professores (sem as canceladas) + logística</p>
+            <Legenda itens={[[COR.prof, 'Professores'], [COR.log, 'Logística']]} />
+            <BarrasH rows={[...clientes].sort((a, b) => b.custo_direto - a.custo_direto)} label="cliente" keys={['professores', 'logistica']}
+              colors={[COR.prof, COR.log]} names={['Professores', 'Logística']} aria="Custo direto por cliente"
+              fmt={(r, k) => brl(r[k])} end={(r) => MIL(r.custo_direto)} />
+          </section>
+
+          <div className="two">
+            <section className="card">
+              <h2>Custo por tipo de atividade</h2>
+              <p className="sub">Sessões realizadas/previstas (sem canceladas) e custo médio por sessão</p>
+              <Tabela rows={g.tipo} chave={(r) => r.tipo} cols={[['tipo', 'Tipo'], ['sessoes', 'Sessões', num], ['horas', 'Horas', num],
+                ['custo_direto', 'Custo direto', brl], ['pct_custo', '% do custo', PCT], ['custo_medio', 'Médio/sessão', brl]]} />
+            </section>
+            <section className="card">
+              <h2>Monitorias por tema</h2>
+              <p className="sub">Custo direto em {ano} · rótulo = sessões</p>
+              <BarrasH rows={g.tema} label="tema" keys={['custo_direto']} colors={[COR.c0]} names={['Custo direto']} aria="Custo das monitorias por tema"
+                fmt={(r, k) => brl(r[k]) + ' · ' + r.sessoes + ' sessões · médio ' + brl(r.custo_medio)} end={(r) => r.sessoes + ' s.'} />
+            </section>
           </div>
 
-          <div className="pkt-rent-abas" role="tablist">
-            {ABAS.map((a) => (
-              <button key={a.id} role="tab" aria-selected={aba === a.id} className="pkt-rent-aba" onClick={() => setAba(a.id)}>{a.label}</button>
-            ))}
+          <section className="card">
+            <h2>Mês a mês</h2>
+            <p className="sub">Custo direto por mês de {ano} · dezembro é agenda prevista e a logística pode ainda não estar lançada</p>
+            <Legenda itens={[[COR.prof, 'Professores'], [COR.log, 'Logística']]} />
+            <GraficoMensal rows={g.mes} ano={ano} />
+          </section>
+
+          <div className="two">
+            <section className="card">
+              <h2>Presencial × online</h2>
+              <p className="sub">Sessões sem as canceladas</p>
+              <Tabela rows={g.mod} chave={(r) => r.modalidade} cols={[['modalidade', 'Modalidade'], ['sessoes', 'Sessões', num],
+                ['custo_direto', 'Custo direto', brl], ['custo_medio', 'Médio/sessão', brl], ['logistica', 'Logística', brl]]} />
+            </section>
+            <section className="card">
+              <h2>Atividades canceladas</h2>
+              <p className="sub">CANCELADO e CANCELADO COM LOGISTICA: professor fora do custo, logística mantida</p>
+              <div className="tiles">
+                <div><div className="lbl sub">Canceladas</div><div className="val val--md">{num(g.canc.canceladas)}</div></div>
+                <div><div className="lbl sub">Professor excluído</div><div className="val val--md">{brl(g.canc.prof_excluido)}</div></div>
+                <div><div className="lbl sub">Logística mantida</div><div className="val val--md">{brl(g.canc.log_mantida)}</div></div>
+                <div><div className="lbl sub">Fora do prazo (seguem no custo)</div><div className="val val--md">{num(g.canc.fora_prazo)}</div></div>
+              </div>
+            </section>
           </div>
 
-          {dados.truncado && (
-            <p className="pkt-rent-aviso">Atenção: algum quadro do Monday passou do limite de uma leitura — parte das atividades pode ter ficado de fora.</p>
-          )}
+          <section className="card">
+            <h2>Canceladas por cliente</h2>
+            <Tabela rows={clientes.filter((r) => r.canceladas > 0).sort((a, b) => b.prof_excluido_canc - a.prof_excluido_canc)} chave={(r) => r.cliente}
+              cols={[['cliente', 'Cliente'], ['canceladas', 'Canceladas', num], ['prof_excluido_canc', 'Professor excluído', brl],
+                ['log_mantida_canc', 'Logística mantida', brl], ['fora_prazo', 'Fora do prazo', num]]} />
+          </section>
 
-          {aba === 'geral' && (
-            <section className="pkt-rent-secao pkt-rent-duas">
-              <div className="pkt-rent-card">
-                <h2>Para onde vai a receita de cada cliente</h2>
-                <p className="pkt-rent-cap">Ordenado da menor para a maior margem final. Margem abaixo de 45% em vermelho, entre 45% e 50% em laranja.</p>
-                <div className="pkt-rent-legenda">
-                  {PARTES.map((p) => <span key={p.campo}><i style={{ background: p.cor }} />{p.label}</span>)}
-                </div>
-                <div className="pkt-rent-destino">
-                  {porMargem.map((c) => (
-                    <div className="pkt-rent-destino__linha" key={c.cliente}>
-                      <span className="pkt-rent-destino__nome" title={c.razao_social}>{c.cliente}</span>
-                      <span className="pkt-rent-destino__barra">
-                        {PARTES.map((p) => (
-                          <i key={p.campo} style={{ width: `${Math.max(0, (c[p.campo] || 0) * 100)}%`, background: p.cor }}
-                            title={`${c.cliente} · ${p.label}: ${pct(c[p.campo])}`} />
-                        ))}
-                      </span>
-                      <span className={`pkt-rent-margem pkt-rent-margem--${classeMargem(c.pct_margem_final)}`}>{pct(c.pct_margem_final)}</span>
-                    </div>
+          <section className="card">
+            <h2>Mapa cliente × atividade</h2>
+            <p className="sub">Custo direto em {ano} (R$ mil) · quanto mais forte, maior o custo</p>
+            <div className="rx-tw">
+              <table className="hm">
+                <thead><tr><th>Cliente</th>{g.mapa.tipos.map((tp) => <th key={tp}>{tp}</th>)}</tr></thead>
+                <tbody>
+                  {g.mapa.clientes.map((cl) => (
+                    <tr key={cl}>
+                      <td>{cl}</td>
+                      {g.mapa.tipos.map((tp) => {
+                        const v = g.mapa.valor(cl, tp)
+                        return (
+                          <td key={tp} style={v ? { background: `color-mix(in srgb, ${COR.c0hex} ${Math.round(10 + 80 * v / g.mapa.max)}%, transparent)` } : undefined}>
+                            {v ? NUM1.format(v / 1000) : ''}
+                          </td>
+                        )
+                      })}
+                    </tr>
                   ))}
-                </div>
-              </div>
-              <div className="pkt-rent-card">
-                <h2>Custo direto por mês</h2>
-                <p className="pkt-rent-cap">Professores + logística das sessões de cada mês (dezembro = agenda prevista).</p>
-                <div className="pkt-rent-legenda">
-                  <span><i style={{ background: '#08373F' }} />Professores</span>
-                  <span><i style={{ background: '#FE8F20' }} />Logística</span>
-                </div>
-                <div className="pkt-rent-meses">
-                  {meses.map((m, i) => (
-                    <div className="pkt-rent-mes" key={m.mes} title={`${MESES[i]}: ${brl(m.custo_direto)} · ${m.sessoes} sessões`}>
-                      <div className="pkt-rent-mes__pilha">
-                        <i style={{ height: `${maxMes ? (m.custo_log / maxMes) * 100 : 0}%`, background: '#FE8F20' }} />
-                        <i style={{ height: `${maxMes ? (m.custo_prof / maxMes) * 100 : 0}%`, background: '#08373F' }} />
-                      </div>
-                      <span className="pkt-rent-mes__valor">{m.custo_direto ? `${Math.round(m.custo_direto / 1000)}k` : '—'}</span>
-                      <span className="pkt-rent-mes__nome">{MESES[i]}</span>
-                    </div>
-                  ))}
-                </div>
-                <h2 className="pkt-rent-sub">Presencial x online</h2>
-                <TabelaGrupos grupos={porModalidade} rotulo="Modalidade" />
-              </div>
-            </section>
-          )}
+                </tbody>
+              </table>
+            </div>
+          </section>
 
-          {aba === 'atividades' && (
-            <section className="pkt-rent-secao pkt-rent-duas">
-              <div className="pkt-rent-card">
-                <h2>Custo por tipo de atividade</h2>
-                <p className="pkt-rent-cap">Sessões realizadas no ano; o custo inclui a logística mantida de canceladas.</p>
-                <TabelaGrupos grupos={porTipo} rotulo="Tipo" />
-                <h2 className="pkt-rent-sub">Monitorias por tema</h2>
-                <TabelaGrupos grupos={porTema} rotulo="Tema" />
-              </div>
-              <div className="pkt-rent-card">
-                <h2>Sessões por cliente e tipo</h2>
-                <p className="pkt-rent-cap">Quantidade de sessões realizadas; quanto mais escuro, mais sessões.</p>
-                <div className="pkt-rent-mapa-wrap">
-                  <table className="pkt-rent-mapa">
-                    <thead>
-                      <tr><th />{mapa.tipos.map((tp) => <th key={tp}><span>{tp}</span></th>)}</tr>
-                    </thead>
-                    <tbody>
-                      {mapa.linhas.map((l) => (
-                        <tr key={l.cliente}>
-                          <th>{l.cliente}</th>
-                          {mapa.tipos.map((tp) => {
-                            const v = l.valores[tp] || 0
-                            const a = mapa.maximo ? 0.12 + (v / mapa.maximo) * 0.88 : 0
-                            return (
-                              <td key={tp} title={`${l.cliente} · ${tp}: ${v}`}
-                                style={v ? { background: `rgba(8,55,63,${a})`, color: a > 0.5 ? '#fff' : 'var(--t-text)' } : undefined}>
-                                {v || ''}
-                              </td>
-                            )
-                          })}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </section>
-          )}
+          <section className="card">
+            <h2>Quem demanda mais horas técnicas</h2>
+            <p className="sub">Horas técnicas de {ano} divididas pelos meses de contrato no ano, para comparar quem entrou depois · sem as canceladas</p>
+            <Legenda itens={[[COR.c0, 'Ano inteiro no programa'], [COR.c1, `Entrou durante ${ano}`]]} />
+            <GraficoHorasTec clientes={clientes} ano={ano} />
+          </section>
 
-          {aba === 'clientes' && (
-            <section className="pkt-rent-secao">
-              <div className="pkt-rent-card">
-                <h2>Detalhamento por cliente</h2>
-                <p className="pkt-rent-cap">Clique no título de uma coluna para ordenar.</p>
-                <div className="pkt-rent-rolagem">
-                  <table className="pkt-rent-tabela pkt-rent-tabela--clientes">
-                    <thead>
-                      <tr>
-                        {COLUNAS_CLIENTES.map((c) => (
-                          <th key={c.campo} className={c.campo === 'cliente' ? '' : 'num'}>
-                            <button onClick={() => ordenarPor(c.campo)}>
-                              {c.label}{ordem.campo === c.campo ? (ordem.dir === 'desc' ? ' ▼' : ' ▲') : ''}
-                            </button>
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {ordenados.map((c) => (
-                        <tr key={c.cliente}>
-                          {COLUNAS_CLIENTES.map((col) => (
-                            <td key={col.campo} className={col.campo === 'cliente' ? '' : 'num'}>
-                              {col.campo === 'cliente' ? (
-                                <>
-                                  <span title={c.razao_social}>{c.cliente}</span>
-                                  {c.meses < 12 && <small className="pkt-rent-tag">{c.meses} meses</small>}
-                                  {c.alerta && <small className="pkt-rent-tag pkt-rent-tag--alerta" title={c.alerta}>!</small>}
-                                </>
-                              ) : col.campo === 'pct_margem_final' ? (
-                                <span className={`pkt-rent-margem pkt-rent-margem--${classeMargem(c.pct_margem_final)}`}>{col.fmt(c[col.campo])}</span>
-                              ) : col.fmt(c[col.campo])}
-                            </td>
-                          ))}
-                        </tr>
-                      ))}
-                    </tbody>
-                    <tfoot>
-                      <tr>
-                        <td>Carteira</td><td className="num">{brl(t.receita)}</td><td className="num">{brl(t.professores)}</td>
-                        <td className="num">{brl(t.logistica)}</td><td className="num">{brl(t.custo_direto)}</td><td className="num">{brl(t.margem_final)}</td>
-                        <td className="num">{pct(t.pct_margem_final)}</td><td className="num">{num(t.sessoes)}</td><td className="num">{num(t.canceladas)}</td><td />
-                      </tr>
-                    </tfoot>
-                  </table>
-                </div>
-              </div>
-            </section>
-          )}
-
-          {aba === 'cancelamentos' && (
-            <section className="pkt-rent-secao pkt-rent-duas">
-              <div className="pkt-rent-card">
-                <h2>Cancelamentos</h2>
-                <p className="pkt-rent-cap">
-                  {num(t.canceladas)} sessões canceladas tiraram {brl(t.prof_excluido_canc)} de professores do custo; a logística dessas
-                  sessões ({brl(t.log_mantida_canc)}) continua no custo. {num(t.fora_prazo)} cancelamentos fora do prazo mantêm o custo inteiro.
-                </p>
-                <table className="pkt-rent-tabela">
-                  <thead>
-                    <tr><th>Cliente</th><th className="num">Canceladas</th><th className="num">Fora do prazo</th><th className="num">Professores excluídos</th><th className="num">Logística mantida</th></tr>
-                  </thead>
-                  <tbody>
-                    {comCancel.map((c) => (
-                      <tr key={c.cliente}>
-                        <td>{c.cliente}</td><td className="num">{num(c.canceladas)}</td><td className="num">{num(c.fora_prazo)}</td>
-                        <td className="num">{brl(c.prof_excluido_canc)}</td><td className="num">{brl(c.log_mantida_canc)}</td>
-                      </tr>
+          <section className="card">
+            <h2>Tabela detalhada por cliente</h2>
+            <p className="sub">Clique no cabeçalho para ordenar</p>
+            <div className="rx-tw">
+              <table>
+                <thead>
+                  <tr>
+                    {COLS_DETALHE.map(([k, label]) => (
+                      <th key={k} className="sort" onClick={() => setOrdem((o) => ({ k, asc: o.k === k ? !o.asc : true }))}>
+                        {label.replace('ANO', ano)}
+                      </th>
                     ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="pkt-rent-card">
-                <h2>Alertas de qualidade dos dados</h2>
-                <p className="pkt-rent-cap">Pontos do Monday que podem distorcer o cálculo.</p>
-                <ul className="pkt-rent-alertas">
-                  {alertas.map((a, i) => (
-                    <li key={i}>
-                      <strong>{a.cliente}</strong> · {a.tipo}
-                      <span>{a.detalhe}</span>
-                    </li>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ordenar(clientes, ordem.k, ordem.asc).map((r) => (
+                    <tr key={r.cliente}>
+                      {COLS_DETALHE.map(([k, , f, cls]) => <td key={k} className={cls ? cls(r) : undefined}>{f ? f(r[k]) : r[k]}</td>)}
+                    </tr>
                   ))}
-                </ul>
-              </div>
-            </section>
-          )}
+                </tbody>
+              </table>
+            </div>
+          </section>
 
-          <details className="pkt-rent-notas">
-            <summary>Como o cálculo funciona</summary>
-            <p>
-              <b>Carteira:</b> empresas com situação ATIVA PAEX e programa PAEX no quadro 01-EMPRESAS. Quem não tem nenhuma atividade no ano fica fora
-              e aparece nos alertas. Empresas que deixam de estar ATIVA PAEX saem do cálculo inteiro, inclusive dos meses em que estavam ativas.
-            </p>
-            <p>
-              <b>Receita:</b> mensalidade × meses de contrato no ano (da entrada, ou de janeiro, até dezembro). <b>Royalties FDC:</b> 30% fixos da receita.
-            </p>
-            <p>
-              <b>Professores:</b> custo de hora-aula + hora técnica dos quadros LOGÍSTICA. Sessões com status CANCELADO ou CANCELADO COM LOGÍSTICA saem
-              do custo de professor; canceladas fora do prazo continuam. Hora técnica acima de 40 h num item é tratada como erro de digitação e zerada.
-              <b> Logística:</b> aéreo + hospedagem + transporte (ou o custo de logística informado), mantida mesmo nas canceladas.
-            </p>
-            <p>
-              <b>Custo direto</b> = professores + logística. <b>Margem final</b> = receita − royalties − custo direto. Itens com várias datas são divididos
-              igualmente entre elas. Dezembro reflete a agenda prevista. O n8n recalcula a cada 2 horas, das 7h às 19h.
-            </p>
+          <section className="card">
+            <h2>Alertas de qualidade dos dados</h2>
+            <Tabela rows={alertas} chave={(r) => r.tipo + '|' + r.cliente}
+              cols={[['tipo', 'Alerta', null, 'txt'], ['cliente', 'Cliente', null, 'txt'], ['detalhe', 'Detalhe', null, 'txt']]} />
+          </section>
+
+          <details>
+            <summary>Notas de metodologia</summary>
+            <ul>
+              <li><b>Carteira:</b> empresas com situação ATIVA PAEX e programa PAEX no quadro 01-EMPRESAS, conforme a situação de hoje no Monday.
+                {semAtividade.length > 0 && <> Clientes sem atividade lançada em {ano} ({semAtividade.join(', ')}) ficam fora dos totais e aparecem nos alertas.</>}</li>
+              <li><b>Receita:</b> mensalidade × meses de contrato em {ano}, da entrada (ou janeiro) até dezembro.</li>
+              <li><b>Royalties FDC:</b> 30% da receita, valor fixo que não existe em nenhum quadro do Monday.</li>
+              <li><b>Professores:</b> custo hora-aula + hora técnica dos quadros LOGISTICA, excluindo as atividades com status CANCELADO e CANCELADO COM LOGISTICA. As canceladas fora do prazo seguem no custo, porque o professor é pago.</li>
+              <li><b>Logística:</b> aéreo + hospedagem + transporte, mantida em todas as atividades, inclusive nas canceladas (passagem e hotel já comprados são custo real).</li>
+              <li><b>Custo direto</b> = professores + logística. <b>Rentabilidade direta</b> = (receita − custo direto) ÷ receita, sem royalties. <b>Margem final</b> = receita − royalties − custo direto.</li>
+              <li>Itens que agrupam várias datas foram divididos igualmente entre as datas, e cada parte entra no seu mês.</li>
+              {entraram.length > 0 && (
+                <li><b>Entradas durante {ano}:</b> quem entrou no programa ao longo do ano ({entraram.map((c) => `${c.cliente} em ${MESES[+c.entrada.slice(5, 7) - 1]}`).join(', ')}) tem receita só dos meses de contrato. Para comparar com quem esteve o ano inteiro, use as colunas por mês (H. téc./mês) e os percentuais sobre a receita.</li>
+              )}
+              <li><b>Horas técnicas:</b> campo de horas técnicas dos quadros LOGISTICA nas sessões de {ano}, sem as canceladas (CANCELADO e CANCELADO COM LOGISTICA). O custo é o custo de hora técnica do Monday. Hora técnica acima de 40 h num item é tratada como erro de digitação e zerada.</li>
+              <li>Impostos, equipe interna e estrutura não estão nos quadros e não entram no cálculo.</li>
+              <li>Sessões de dezembro/{ano} são agenda prevista; a logística delas pode ainda não estar lançada.</li>
+              <li>O cálculo é refeito pelo n8n a cada 2 horas, das 7h às 19h, direto do Monday.</li>
+            </ul>
           </details>
-        </>
+        </div>
       )}
     </div>
   )

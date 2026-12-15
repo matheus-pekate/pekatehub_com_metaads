@@ -1,142 +1,106 @@
 /* =================================================================
    Rentabilidade PAEX — aba Operação
-   Mesma linguagem visual do Cronograma (teal #08373F, laranja #CB5B36/#FE8F20)
+   Réplica visual do artefato "Rentabilidade PAEX 2026 — Carteira ativa"
+   (tema escuro do dashboard + paleta Clay nos gráficos, cantos de 9px).
+   Diferente do resto do hub de propósito: a tela tem que ser igual ao artefato.
    ================================================================= */
+:root {
+  --rx-sans: 'Anthropic Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --rx-serif: 'Anthropic Serif', 'Tiempos Text', ui-serif, Georgia, Cambria, 'Times New Roman', serif;
+}
 
-.pkt-rent-page {
-  --laranja: #cb5b36;
-  --laranja-vivo: #fe8f20;
-  --petroleo: #08373f;
-  --vermelho: #b3261e;
-  --linha: rgba(var(--t-ink2), .10);
-  --linha-strong: rgba(var(--t-ink2), .18);
+.rx-page {
+  --rx-ground: #111111;
+  --rx-panel: #1f1f1f;
+  --rx-fg: #efefef;
+  --rx-muted: #9c9c9c;
+  --rx-line: #2c2c2c;
+  --rx-grid: #303030;
+  --rx-axis: #474747;
+  --rx-popover: #262626;
+  --rx-critical: #dc3c3d;
+  --rx-warn: #e29d0c;
+  --rx-chart-muted: #4b4b4b;
+  --rx-ok: #53c556;
+  --rx-bad: #ec7e7e;
+  --rx-warn-txt: #db9300;
+  --rx-c0: #e08363;
+  --rx-c1: #c9c2b3;
+  --rx-radius: 9px;
+  --rx-fs-caption: 11px;
+  --rx-fs-body: 13px;
+  --rx-fs-heading: 14px;
+  --rx-fs-title: 20px;
+  --rx-gap-xs: 4px;
+  --rx-gap-sm: 8px;
+  --rx-gap-md: 13px;
+  --rx-gap-lg: 22px;
+  --rx-gap-xl: 33px;
+  --rx-pad-lg: 14px;
+
   min-height: 100vh;
-  background: var(--t-cream-off);
-  color: var(--t-text);
-  font-family: "Lato", "Helvetica Neue", Arial, sans-serif;
-  padding: 28px 40px 60px;
+  background: var(--rx-ground);
+  color: var(--rx-fg);
+  font-family: var(--rx-sans);
+  font-size: var(--rx-fs-body);
+  line-height: 1.45;
+  padding: 0 20px 48px;
+  color-scheme: dark;
 }
 
-/* ── Topbar ── */
-.pkt-rent-topbar { display: flex; align-items: center; gap: 18px; margin-bottom: 20px; flex-wrap: wrap; }
-.pkt-rent-topbar__btn {
-  width: 40px; height: 40px; border-radius: 10px;
-  border: 1px solid var(--linha-strong); background: var(--t-surface); color: var(--t-text);
-  font-size: 18px; display: flex; align-items: center; justify-content: center; cursor: pointer;
+/* Barra mínima do hub (voltar / ano / recarregar) — fica fora do conteúdo copiado do artefato */
+.rx-hubbar { display: flex; align-items: center; gap: 8px; padding: 14px 0 22px; }
+.rx-hubbar__esp { flex: 1; }
+.rx-hubbar button, .rx-hubbar select {
+  background: var(--rx-panel); color: var(--rx-fg); border: 1px solid var(--rx-line); border-radius: 6px;
+  font: inherit; font-size: 12px; padding: 4px 10px; cursor: pointer;
 }
-.pkt-rent-topbar__title { display: flex; flex-direction: column; }
-.pkt-rent-topbar__eyebrow { font-size: 13px; letter-spacing: .04em; text-transform: uppercase; color: var(--t-text-teal); }
-.pkt-rent-topbar__name { font-family: "Barlow Condensed", "Lato", sans-serif; font-style: italic; font-weight: 900; font-size: 30px; margin: 0; }
-.pkt-rent-topbar__name em { color: var(--laranja-vivo); }
-.pkt-rent-topbar__spacer { flex: 1; }
-.pkt-rent-topbar__hora { font-size: 13px; color: var(--t-text-teal); }
-.pkt-rent-ano {
-  border: 1px solid var(--linha-strong); background: var(--t-surface); color: var(--t-text);
-  border-radius: 10px; padding: 8px 10px; font: 700 14px "Lato", sans-serif;
+.rx-hubbar button:hover, .rx-hubbar select:hover { border-color: var(--rx-axis); }
+.rx-msg { color: var(--rx-muted); font-size: var(--rx-fs-caption); }
+
+/* ---------- conteúdo (mesmas classes e medidas do artefato) ---------- */
+.rx-page .px { display: flex; flex-direction: column; gap: var(--rx-gap-xl); font-family: var(--rx-sans); color: var(--rx-fg); }
+.rx-page .px h1 { font-variant-numeric: lining-nums; font-family: var(--rx-serif); font-weight: 400; font-size: var(--rx-fs-title); margin: 0; letter-spacing: -0.01em; }
+.rx-page .px h2 { font-size: var(--rx-fs-heading); font-weight: 500; margin: 0 0 var(--rx-gap-xs); }
+.rx-page .px .sub { color: var(--rx-muted); font-size: var(--rx-fs-caption); margin: 0 0 var(--rx-gap-md); }
+.rx-page .px header .sub { margin: 2px 0 var(--rx-gap-md); }
+.rx-page .px .lead { font-size: var(--rx-fs-body); max-width: 70ch; margin: var(--rx-gap-sm) 0 0; }
+.rx-page .px .lead b { font-weight: 700; }
+.rx-page .px .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--rx-gap-md); }
+.rx-page .px .card { background: var(--rx-panel); border: 1px solid var(--rx-line); border-radius: var(--rx-radius); padding: var(--rx-pad-lg); min-width: 0; }
+.rx-page .px .tile .lbl { font-size: var(--rx-fs-caption); color: var(--rx-muted); }
+.rx-page .px .tile .val { font-family: var(--rx-serif); font-weight: 400; font-size: var(--rx-fs-title); font-variant-numeric: lining-nums tabular-nums; margin-top: var(--rx-gap-xs); white-space: nowrap; }
+.rx-page .px .val--md { font-size: var(--rx-fs-heading); font-variant-numeric: tabular-nums; }
+.rx-page .px .tiles .lbl.sub { margin: 0; }
+.rx-page .px .tile .pct { font-size: var(--rx-fs-caption); color: var(--rx-muted); font-variant-numeric: tabular-nums; }
+
+.rx-page .rx-chart { position: relative; min-height: 40px; width: 100%; }
+.rx-page .rx-chart svg { display: block; width: 100%; overflow: visible; }
+.rx-page .rx-chart text { font-size: 11px; fill: var(--rx-muted); font-family: var(--rx-sans); }
+.rx-page .rx-eixo line { stroke: var(--rx-grid); }
+.rx-page .rx-eixo .rx-eixo-tick { stroke: var(--rx-axis); }
+.rx-page .rx-dominio { fill: none; stroke: var(--rx-axis); }
+.rx-page .rx-tip {
+  position: absolute; pointer-events: none; background: var(--rx-popover); border: 1px solid var(--rx-line);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45); border-radius: var(--rx-radius); padding: 6px 8px;
+  font-size: 12px; line-height: 1.4; white-space: nowrap; z-index: 5; color: var(--rx-fg);
 }
+.rx-page .rx-legend { display: flex; flex-wrap: wrap; gap: var(--rx-gap-md); font-size: var(--rx-fs-caption); color: var(--rx-muted); margin-bottom: var(--rx-gap-sm); }
+.rx-page .rx-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
 
-/* ── Abertura e indicadores ── */
-.pkt-rent-hero { background: var(--petroleo); color: #fff; border-radius: 14px; padding: 22px 26px; }
-.pkt-rent-hero__sub { margin: 0; font-weight: 300; font-style: italic; opacity: .85; font-size: 14px; }
-.pkt-rent-hero__frase { margin: 12px 0 0; font-size: 19px; line-height: 1.45; max-width: 900px; }
-.pkt-rent-hero__frase b { color: var(--laranja-vivo); font-weight: 900; }
-
-.pkt-rent-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-top: 16px; }
-.pkt-rent-kpi {
-  background: var(--t-surface); border: 1px solid var(--linha); border-radius: 14px; padding: 16px 18px;
-  display: flex; flex-direction: column; gap: 2px;
-}
-.pkt-rent-kpi span { font-style: italic; font-size: 13px; color: var(--t-text-teal); }
-.pkt-rent-kpi strong {
-  font-family: "Barlow Condensed", sans-serif; font-style: italic; font-weight: 900; font-size: 34px; line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-}
-.pkt-rent-kpi small { font-size: 12px; color: var(--t-text-teal); }
-.pkt-rent-kpi--destaque strong { color: var(--laranja); }
-
-/* ── Abas ── */
-.pkt-rent-abas { display: flex; gap: 4px; border-bottom: 2px solid var(--linha-strong); margin-top: 18px; flex-wrap: wrap; }
-.pkt-rent-aba {
-  background: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -2px; padding: 10px 14px;
-  font: italic 700 15px "Lato", sans-serif; color: var(--t-text-teal); cursor: pointer;
-}
-.pkt-rent-aba[aria-selected="true"] { color: var(--t-text); border-bottom-color: var(--laranja); }
-
-.pkt-rent-secao { margin-top: 18px; }
-.pkt-rent-duas { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-@media (max-width: 1100px) { .pkt-rent-duas { grid-template-columns: 1fr; } }
-.pkt-rent-aviso { margin: 14px 0 0; color: var(--t-accent); font-size: 13px; font-weight: 700; }
-.pkt-rent-vazio { color: var(--t-text-teal); font-style: italic; padding: 30px 0; margin: 0; text-align: center; }
-
-.pkt-rent-card { background: var(--t-surface); border: 1px solid var(--linha); border-radius: 14px; padding: 18px 20px; min-width: 0; }
-.pkt-rent-card h2 { margin: 0 0 4px; font-weight: 700; font-style: italic; font-size: 18px; }
-.pkt-rent-sub { margin-top: 22px !important; }
-.pkt-rent-cap { margin: 0 0 12px; color: var(--t-text-teal); font-size: 13px; font-style: italic; }
-
-.pkt-rent-legenda { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; margin-bottom: 10px; }
-.pkt-rent-legenda span { display: inline-flex; align-items: center; gap: 6px; }
-.pkt-rent-legenda i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
-
-/* ── Destino da receita (barra 100% por cliente) ── */
-.pkt-rent-destino { display: flex; flex-direction: column; gap: 5px; }
-.pkt-rent-destino__linha { display: grid; grid-template-columns: 150px 1fr 56px; gap: 10px; align-items: center; font-size: 13px; }
-.pkt-rent-destino__nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pkt-rent-destino__barra { display: flex; height: 14px; gap: 2px; }
-.pkt-rent-destino__barra i { display: block; height: 100%; }
-.pkt-rent-destino__barra i:first-child { border-radius: 4px 0 0 4px; }
-.pkt-rent-destino__barra i:last-child { border-radius: 0 4px 4px 0; }
-
-.pkt-rent-margem { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
-.pkt-rent-margem--ruim { color: var(--vermelho); }
-.pkt-rent-margem--atencao { color: var(--laranja); }
-
-/* ── Custo por mês ── */
-.pkt-rent-meses { display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; align-items: end; height: 190px; }
-.pkt-rent-mes { display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; gap: 3px; }
-.pkt-rent-mes__pilha { width: 70%; flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; }
-.pkt-rent-mes__pilha i { display: block; width: 100%; }
-.pkt-rent-mes__pilha i:first-child { border-radius: 4px 4px 0 0; }
-.pkt-rent-mes__valor { font-size: 11px; color: var(--t-text-teal); font-variant-numeric: tabular-nums; }
-.pkt-rent-mes__nome { font-size: 12px; font-weight: 700; }
-
-/* ── Tabelas ── */
-.pkt-rent-tabela { width: 100%; border-collapse: collapse; font-size: 13px; }
-.pkt-rent-tabela th { text-align: left; font-size: 12px; color: var(--t-text-teal); font-weight: 700; padding: 6px 8px; border-bottom: 1px solid var(--linha-strong); white-space: nowrap; }
-.pkt-rent-tabela td { padding: 6px 8px; border-bottom: 1px solid var(--linha); }
-.pkt-rent-tabela .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.pkt-rent-tabela tfoot td { font-weight: 900; border-top: 2px solid var(--linha-strong); border-bottom: 0; }
-.pkt-rent-col-barra { width: 22%; }
-.pkt-rent-barra { display: block; height: 10px; background: rgba(var(--t-ink2), .06); border-radius: 4px; overflow: hidden; }
-.pkt-rent-barra i { display: block; height: 100%; border-radius: 4px; }
-.pkt-rent-rolagem { overflow-x: auto; }
-.pkt-rent-tabela--clientes th button {
-  background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; white-space: nowrap;
-}
-.pkt-rent-tabela--clientes tbody tr:hover td { background: rgba(var(--t-ink2), .04); }
-.pkt-rent-tag {
-  margin-left: 6px; font-size: 11px; padding: 1px 6px; border-radius: 999px; background: rgba(var(--t-ink2), .08); color: var(--t-text-teal);
-}
-.pkt-rent-tag--alerta { background: var(--laranja); color: #fff; font-weight: 900; cursor: help; }
-
-/* ── Mapa cliente × tipo ── */
-.pkt-rent-mapa-wrap { overflow-x: auto; }
-.pkt-rent-mapa { border-collapse: separate; border-spacing: 2px; font-size: 12px; }
-.pkt-rent-mapa thead th { height: 120px; vertical-align: bottom; padding: 0 0 4px; }
-.pkt-rent-mapa thead th span { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; font-weight: 700; color: var(--t-text-teal); }
-.pkt-rent-mapa tbody th { text-align: left; font-weight: 400; white-space: nowrap; padding-right: 8px; }
-.pkt-rent-mapa td { width: 26px; height: 22px; text-align: center; border-radius: 3px; background: rgba(var(--t-ink2), .04); font-variant-numeric: tabular-nums; }
-
-/* ── Alertas e notas ── */
-.pkt-rent-alertas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
-.pkt-rent-alertas li { border-left: 3px solid var(--laranja); padding: 4px 0 4px 10px; }
-.pkt-rent-alertas span { display: block; color: var(--t-text-teal); margin-top: 2px; }
-
-.pkt-rent-notas { margin-top: 22px; font-size: 13px; color: var(--t-text-teal); }
-.pkt-rent-notas summary { cursor: pointer; font-weight: 700; font-style: italic; }
-.pkt-rent-notas p { max-width: 980px; line-height: 1.55; }
-.pkt-rent-notas b { color: var(--t-text); }
-
-@media (max-width: 700px) {
-  .pkt-rent-page { padding: 18px 14px 40px; }
-  .pkt-rent-destino__linha { grid-template-columns: 100px 1fr 48px; }
-}
+.rx-page .rx-tw { overflow-x: auto; }
+.rx-page .px table { border-collapse: collapse; width: 100%; font-size: var(--rx-fs-caption); font-variant-numeric: tabular-nums; }
+.rx-page .px th, .rx-page .px td { padding: 6px 8px; border-bottom: 1px solid var(--rx-line); text-align: right; white-space: nowrap; }
+.rx-page .px th:first-child, .rx-page .px td:first-child { text-align: left; }
+.rx-page .px th { color: var(--rx-muted); font-weight: 500; }
+.rx-page .px th.sort { cursor: pointer; user-select: none; }
+.rx-page .px th.sort:hover { color: var(--rx-fg); }
+.rx-page .px td.txt { text-align: left; white-space: normal; }
+.rx-page .px .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--rx-gap-lg); }
+.rx-page .px .bad { color: var(--rx-bad); }
+.rx-page .px .warn { color: var(--rx-warn-txt); }
+.rx-page .px .ok { color: var(--rx-ok); }
+.rx-page .px .hm td { text-align: center; }
+.rx-page .px details summary { cursor: pointer; font-weight: 500; }
+.rx-page .px details ul { padding-left: 22px; }
+.rx-page .px details li { margin: 4px 0; }
