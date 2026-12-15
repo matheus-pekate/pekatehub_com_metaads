@@ -938,7 +938,8 @@ function LauraPage() {
   const [programFilter, setProgramFilter] = useState('Todos')
   const [selected, setSelected] = useState(null)
   const [loading, setLoading] = useState(true)
-  const bottomRef = useRef(null)
+  const [phoneSearch, setPhoneSearch] = useState('')
+  const messagesRef = useRef(null)
   // programa de cada conversa: telefone -> negócio (pipedrive_conversa_sync) -> programa no funil da Laura
   const { stages: funilStages } = useLauraFunil()
 
@@ -970,11 +971,12 @@ function LauraPage() {
     }
   }, [])
 
-  // só rola pro fim ao trocar de conversa ou quando chega mensagem nova nela,
-  // pra o recarregamento automático não puxar a tela de quem está lendo
+  // ao trocar de conversa (ou chegar mensagem nova nela) mostra a última mensagem
+  // rolando SÓ a caixa de mensagens — scrollIntoView rolava a página inteira junto
   const selectedCount = selected ? (chats[selected] || []).length : 0
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    const box = messagesRef.current
+    if (box) box.scrollTop = box.scrollHeight
   }, [selected, selectedCount])
 
   const programByDeal = {}
@@ -999,9 +1001,11 @@ function LauraPage() {
     ...Object.keys(programCounts).filter((name) => name !== 'Sem programa' && !PROGRAMS.some((pg) => pg.name === name)),
     ...(programCounts['Sem programa'] ? ['Sem programa'] : []),
   ]
-  const keys = programFilter === 'Todos'
-    ? allKeys
-    : allKeys.filter((key) => (programOf(key) || 'Sem programa') === programFilter)
+  // busca por telefone: compara só os dígitos, então "11 98765", "(11) 98765-4321" ou "5511..." funcionam
+  const searchDigits = phoneSearch.replace(/\D/g, '')
+  const keys = allKeys
+    .filter((key) => programFilter === 'Todos' || (programOf(key) || 'Sem programa') === programFilter)
+    .filter((key) => !searchDigits || key.replace(/\D/g, '').includes(searchDigits))
   const selectedProgram = selected ? programOf(selected) : null
   const sortedMessages = selected ? sortByTime((chats[selected] || []).map(parseMessage)) : []
   const messages = withDaySeparators(sortedMessages)
@@ -1052,8 +1056,19 @@ function LauraPage() {
         <div className="agent-chats">
           {/* Lista de conversas */}
           <aside className="agent-chats__list">
+            <div className="agent-chats__search">
+              <input
+                type="search"
+                inputMode="tel"
+                placeholder="Buscar por telefone…"
+                value={phoneSearch}
+                onChange={(e) => setPhoneSearch(e.target.value)}
+              />
+            </div>
             {loading && <p className="agent-chats__empty">Carregando...</p>}
-            {!loading && keys.length === 0 && <p className="agent-chats__empty">Nenhuma conversa.</p>}
+            {!loading && keys.length === 0 && (
+              <p className="agent-chats__empty">{searchDigits ? 'Nenhum contato com esse telefone.' : 'Nenhuma conversa.'}</p>
+            )}
             {keys.map(key => {
               const msgs = sortByTime(chats[key].map(parseMessage))
               const first = msgs[0]
@@ -1127,7 +1142,7 @@ function LauraPage() {
                     <span className="agent-chat-item__preview">{sortedMessages.length} mensagens</span>
                   </div>
                 </div>
-                <div className="agent-messages">
+                <div className="agent-messages" ref={messagesRef}>
                   {messages.map((m, i) =>
                     m.separator ? (
                       <div key={i} className="agent-day-separator"><span>{m.label}</span></div>
@@ -1138,7 +1153,6 @@ function LauraPage() {
                       </div>
                     )
                   )}
-                  <div ref={bottomRef} />
                 </div>
               </>
             )}
