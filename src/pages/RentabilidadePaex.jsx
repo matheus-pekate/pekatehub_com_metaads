@@ -247,10 +247,12 @@ export function RentabilidadePaex() {
   const sessoes = useMemo(() => dados?.sessoes || [], [dados])
   const alertas = dados?.alertas || []
   const t = useMemo(() => totais(clientes), [clientes])
-  const g = useMemo(() => ({
-    tipo: porTipo(sessoes), tema: porTema(sessoes), mes: porMes(sessoes), mod: porModalidade(sessoes),
-    canc: cancelamentos(sessoes), mapa: montarMapa(sessoes),
-  }), [sessoes])
+  // A cópia do artefato (extração de 02/12) vem com os agregados prontos; um cálculo completo traz as sessões.
+  const agregados = dados?.agregados
+  const g = useMemo(() => (agregados
+    ? { tipo: agregados.tipo, tema: agregados.tema, mes: agregados.mes, mod: agregados.mod, canc: agregados.canc, mapa: montarMapa(agregados.mapa) }
+    : { tipo: porTipo(sessoes), tema: porTema(sessoes), mes: porMes(sessoes), mod: porModalidade(sessoes), canc: cancelamentos(sessoes), mapa: montarMapa(sessoes) }
+  ), [agregados, sessoes])
 
   const porMargem = useMemo(() => [...clientes].sort((a, b) => a.pct_margem_final - b.pct_margem_final), [clientes])
   const lo = porMargem[0], hi = porMargem[porMargem.length - 1]
@@ -273,16 +275,15 @@ export function RentabilidadePaex() {
 
       {loading && !dados && <p className="rx-msg">Carregando…</p>}
       {error && <p className="rx-msg">Não foi possível carregar estes dados ({error}). Tente recarregar (⟳).</p>}
-      {!loading && !error && !dados && <p className="rx-msg">Ainda não há cálculo gravado. O n8n recalcula a cada 2 horas, das 7h às 19h.</p>}
+      {!loading && !error && !dados && <p className="rx-msg">Ainda não há dados gravados.</p>}
 
       {dados && (
         <div className="px" lang="pt-BR">
           <header>
             <h1>Rentabilidade PAEX {ano} — carteira ATIVA PAEX</h1>
             <p className="sub">
-              Ano de {ano} (jan–dez; dezembro é agenda prevista) · recalculado do Monday
-              {atualizado && <> em {atualizado.toLocaleDateString('pt-BR')} às {atualizado.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</>}
-              {' '}· royalties FDC de 30% descontados
+              Ano de {ano} (jan–dez; dezembro é agenda prevista) · extração do Monday
+              {atualizado && <> em {atualizado.toLocaleDateString('pt-BR')}</>} · royalties FDC de 30% descontados
             </p>
             <p className="lead">
               Os <b>{num(t.clientes)}</b> clientes com atividade em {ano} somam <b>{brl(t.receita)}</b> de receita. Depois dos royalties e do
@@ -450,7 +451,6 @@ export function RentabilidadePaex() {
               <li><b>Horas técnicas:</b> campo de horas técnicas dos quadros LOGISTICA nas sessões de {ano}, sem as canceladas (CANCELADO e CANCELADO COM LOGISTICA). O custo é o custo de hora técnica do Monday. Hora técnica acima de 40 h num item é tratada como erro de digitação e zerada.</li>
               <li>Impostos, equipe interna e estrutura não estão nos quadros e não entram no cálculo.</li>
               <li>Sessões de dezembro/{ano} são agenda prevista; a logística delas pode ainda não estar lançada.</li>
-              <li>O cálculo é refeito pelo n8n a cada 2 horas, das 7h às 19h, direto do Monday.</li>
             </ul>
           </details>
         </div>
