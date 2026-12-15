@@ -1091,9 +1091,11 @@
 /* Chats layout */
 .agent-chats {
   display: flex;
-  flex: 1;
-  min-height: 0;
-  height: calc(100vh - 220px);
+  /* altura fixa: com flex: 1 a caixa crescia junto com a conversa e quem rolava era a página
+     inteira (por isso trocar de contato "puxava a tela pra baixo") */
+  flex: none;
+  min-height: 420px;
+  height: calc(100vh - 310px);
   gap: 0;
   border: 1px solid rgba(var(--t-ink2), .10);
   border-radius: 12px;
@@ -1110,6 +1112,31 @@
   display: flex;
   flex-direction: column;
   padding: 8px 0;
+}
+
+.agent-chats__search {
+  position: sticky;
+  top: -8px;
+  z-index: 1;
+  margin-top: -8px;
+  padding: 10px 12px;
+  background: var(--t-surface);
+  border-bottom: 1px solid rgba(var(--t-ink2), .08);
+}
+.agent-chats__search input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--t-text);
+  background: var(--t-bg);
+  border: 1px solid rgba(var(--t-ink2), .15);
+  border-radius: 8px;
+  outline: none;
+}
+.agent-chats__search input:focus {
+  border-color: #CB5B36;
 }
 
 .agent-chats__empty {
